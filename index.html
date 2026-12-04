@@ -88,6 +88,18 @@ h1,h2{text-align:center;margin-bottom:20px;color:#2c3e50;}
 
 <div class="modal-overlay" id="sms-overlay"></div>
 
+<!-- Modal عارض الكشف الداخلي (تنزيل + طباعة + رجوع) -->
+<div class="modal" id="statement-viewer-modal" style="max-width: 650px; width:96%; max-height: 90vh; overflow-y: auto; text-align:right;">
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:12px; flex-wrap:wrap;">
+        <button class="btn back-btn" onclick="closeStatementViewer(true)" style="margin:0;">← رجوع</button>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button class="btn btn-add" onclick="downloadCurrentStatement()" style="margin:0;">⬇️ تنزيل الكشف</button>
+            <button class="btn" onclick="printCurrentStatement()" style="margin:0; background:#e67e22;">🖨️ طباعة</button>
+        </div>
+    </div>
+    <div id="statement-viewer-content" style="background:#fff; border:1px solid #e0e0e0; border-radius:8px; padding:14px; font-size:14px; line-height:1.6; overflow-x:auto;"></div>
+</div>
+
 <!-- Modal تعديل معاملة (دين / سداد / حصالة) بدون تفريغ القيمة -->
 <div class="modal" id="edit-tx-modal" style="max-width: 440px; width:95%; text-align:right;">
     <h3 id="edit-tx-modal-title" style="text-align:center; margin-bottom:12px; color:#f39c12;">✏️ تعديل المعاملة</h3>
@@ -159,7 +171,7 @@ h1,h2{text-align:center;margin-bottom:20px;color:#2c3e50;}
     <div id="late-total-box" style="background:#f8f9fa; padding:10px; border-radius:5px; font-weight:bold; text-align:center; margin-bottom:10px; color:#2c3e50;"></div>
     <div id="late-items-list" style="max-height: 250px; overflow-y: auto; border:1px solid #eee; padding:5px; border-radius:5px; margin-bottom:10px;"></div>
     <button class="btn" onclick="sendLateAlertsSMS()" style="width:100%; margin:0 0 10px 0; background:#e74c3c;">🚨 إرسال التذكير للجميع عبر SMS</button>
-    <button class="btn" onclick="downloadLatePDF()" style="width:100%; margin:0 0 10px 0; background:#e67e22;">📄 تصدير PDF</button>
+    <button class="btn" onclick="downloadLatePDF()" style="width:100%; margin:0 0 10px 0; background:#e67e22;">📄 تصدير / عرض الكشف</button>
     <button class="btn back-btn" onclick="closeModalById('late-customers-modal', true)" style="width:100%; margin:0;">إغلاق</button>
 </div>
 
@@ -169,7 +181,7 @@ h1,h2{text-align:center;margin-bottom:20px;color:#2c3e50;}
     <div class="form-group" style="text-align:right; margin-top:10px;"><label>من تاريخ:</label><input type="date" id="report-from-date"></div>
     <div class="form-group" style="text-align:right;"><label>إلى تاريخ:</label><input type="date" id="report-to-date"></div>
     <button class="btn btn-add" onclick="generateReport()" style="width:100%; margin:0;">عرض السجل</button>
-    <button class="btn" onclick="downloadReportPDF()" style="width:100%; margin:10px 0 0 0; background:#e67e22;">📄 تنزيل كشف PDF</button>
+    <button class="btn" onclick="downloadReportPDF()" style="width:100%; margin:10px 0 0 0; background:#e67e22;">📄 تنزيل / عرض الكشف</button>
     <button class="btn back-btn" onclick="closeReportModal(true)" style="width:100%; margin-top:10px;">إغلاق</button>
 </div>
 
@@ -177,7 +189,7 @@ h1,h2{text-align:center;margin-bottom:20px;color:#2c3e50;}
     <h3 id="result-report-title" style="text-align:center; margin-bottom:10px;">نتائج السجل</h3>
     <div id="report-total-box" style="background:#f8f9fa; padding:10px; border-radius:5px; font-weight:bold; text-align:center; margin-bottom:10px; color:#2c3e50;"></div>
     <div id="report-items-list" style="max-height: 250px; overflow-y: auto; border:1px solid #eee; padding:5px; border-radius:5px; margin-bottom:10px;"></div>
-    <button class="btn" onclick="downloadReportPDF()" style="width:100%; margin:0 0 10px 0; background:#e67e22;">📄 تنزيل كشف PDF</button>
+    <button class="btn" onclick="downloadReportPDF()" style="width:100%; margin:0 0 10px 0; background:#e67e22;">📄 تنزيل / عرض الكشف</button>
     <button class="btn back-btn" onclick="closeModalById('report-result-modal', true)" style="width:100%; margin:0;">رجوع</button>
 </div>
 
@@ -207,7 +219,7 @@ h1,h2{text-align:center;margin-bottom:20px;color:#2c3e50;}
     
     <div id="fin-results-box" style="background:#f8f9fa; padding:15px; border-radius:5px; margin-bottom:15px; text-align:right; font-size:15px; line-height:1.6; max-height:220px; overflow-y:auto;"></div>
     
-    <button class="btn" onclick="downloadFinancialSummaryPDF()" style="width:100%; margin:0 0 10px 0; background:#e67e22;">📄 تصدير الإحصائيات PDF</button>
+    <button class="btn" onclick="downloadFinancialSummaryPDF()" style="width:100%; margin:0 0 10px 0; background:#e67e22;">📄 تصدير / عرض الكشف</button>
     <button class="btn back-btn" onclick="closeModalById('financial-summary-modal', true)" style="width:100%; margin:0;">إغلاق</button>
 </div>
 
@@ -264,7 +276,7 @@ h1,h2{text-align:center;margin-bottom:20px;color:#2c3e50;}
 <button class="btn btn-delete" id="delete-customer-btn">حذف الزبون</button>
 <button class="btn btn-add" id="edit-customer-btn">تعديل اسم/رقم الزبون</button>
 <button class="btn btn-light" id="sms-customer-btn">إرسال SMS بالرصيد</button>
-<button class="btn export-btn" id="export-customer-btn">تصدير كشف الزبون PDF</button>
+<button class="btn export-btn" id="export-customer-btn">تصدير كشف الزبون</button>
 </div>
 <div id="add-debt-form" class="transaction-form">
 <h3>إضافة دين جديد</h3>
@@ -290,7 +302,7 @@ h1,h2{text-align:center;margin-bottom:20px;color:#2c3e50;}
 <div id="transaction-list" class="transaction-list"></div>
 </div>
 
-<!-- صفحة الحصالة الكاملة (بنفس واجهة وتفاصيل ومميزات الدين العام - معزولة تماماً) -->
+<!-- صفحة الحصالة الكاملة -->
 <div id="piggy-page" class="customer-detail">
 <button class="btn back-btn" onclick="showMainPage()">← الرجوع للدين العام</button>
 <div class="header-top" style="background:#8e44ad;">
@@ -301,7 +313,7 @@ h1,h2{text-align:center;margin-bottom:20px;color:#2c3e50;}
 
 <div class="action-buttons" style="margin:10px 0 15px 0;">
     <button class="btn" onclick="openPiggyInvoicesPage()" style="background:#16a085;">🧾 فواتير الحصالة (منعزل)</button>
-    <button class="btn" onclick="exportAllPiggyPDF()" style="background:#e67e22;">📄 كشف حساب عام للحصالة PDF</button>
+    <button class="btn" onclick="exportAllPiggyPDF()" style="background:#e67e22;">📄 كشف حساب عام للحصالة</button>
 </div>
 
 <input type="text" id="piggy-search" class="search-box" placeholder="ابحث في الحصالة بالاسم أو برقم الهاتف...">
@@ -392,7 +404,7 @@ h1,h2{text-align:center;margin-bottom:20px;color:#2c3e50;}
 <button class="btn delete-btn" id="piggy-delete-btn">حذف من الحصالة</button>
 <button class="btn btn-add" id="piggy-edit-btn">تعديل الاسم/الرقم</button>
 <button class="btn" id="piggy-sms-btn" style="background:#34495e;">إرسال SMS</button>
-<button class="btn" id="export-piggy-customer-btn" style="background:#e67e22;">📄 كشف حساب الزبون PDF</button>
+<button class="btn" id="export-piggy-customer-btn" style="background:#e67e22;">📄 كشف حساب الزبون</button>
 </div>
 <div id="piggy-add-form" class="transaction-form">
 <h3>إضافة مبلغ في الحصالة</h3>
@@ -430,6 +442,8 @@ let currentPiggyId = null;
 let smsQueue = [];
 let currentReportType = '';
 let pendingTxEdit = null;
+let currentStatementTitle = 'كشف_حساب';
+let currentStatementHtml = '';
 
 const mainPage = document.getElementById('main-page');
 const customerDetail = document.getElementById('customer-detail');
@@ -447,6 +461,23 @@ let lastBackPressTime = 0;
 let isHandlingPopState = false;
 let toastTimer = null;
 
+function getCapPlugin(name) {
+    if (!window.Capacitor) return null;
+    if (window.Capacitor.Plugins && window.Capacitor.Plugins[name]) {
+        return window.Capacitor.Plugins[name];
+    }
+    if (typeof window.Capacitor.registerPlugin === 'function') {
+        try {
+            window.Capacitor._customPlugins = window.Capacitor._customPlugins || {};
+            if (!window.Capacitor._customPlugins[name]) {
+                window.Capacitor._customPlugins[name] = window.Capacitor.registerPlugin(name);
+            }
+            return window.Capacitor._customPlugins[name];
+        } catch (e) {}
+    }
+    return null;
+}
+
 function showToast(msg, duration = 2200) {
     const el = document.getElementById('toast-banner');
     if (!el) return;
@@ -460,6 +491,7 @@ function showToast(msg, duration = 2200) {
 
 function getCurrentActiveView() {
     const modalIds = [
+        'statement-viewer-modal',
         'edit-tx-modal',
         'invoice-preview-modal',
         'trash-modal',
@@ -502,18 +534,15 @@ function ensureMainHistoryAnchor() {
 }
 
 function exitAppNative() {
-    const capApp = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App;
+    const capApp = getCapPlugin('App');
     if (capApp && typeof capApp.exitApp === 'function') {
-        capApp.exitApp();
-        return;
+        try { capApp.exitApp(); return; } catch (e) {}
     }
     if (window.AndroidApp && typeof window.AndroidApp.exitApp === 'function') {
-        window.AndroidApp.exitApp();
-        return;
+        try { window.AndroidApp.exitApp(); return; } catch (e) {}
     }
     if (window.Android && typeof window.Android.exitApp === 'function') {
-        window.Android.exitApp();
-        return;
+        try { window.Android.exitApp(); return; } catch (e) {}
     }
     try { window.close(); } catch (e) {}
 }
@@ -521,6 +550,10 @@ function exitAppNative() {
 function handleHardwareBack() {
     const activeView = getCurrentActiveView();
 
+    if (activeView === 'modal:statement-viewer-modal') {
+        closeStatementViewer(false);
+        return;
+    }
     if (activeView.startsWith('modal:')) {
         const modalId = activeView.replace('modal:', '');
         closeModalById(modalId, false);
@@ -545,6 +578,7 @@ function handleHardwareBack() {
 
     const now = Date.now();
     if (now - lastBackPressTime < 2200) {
+        lastBackPressTime = 0;
         exitAppNative();
     } else {
         lastBackPressTime = now;
@@ -565,8 +599,9 @@ window.addEventListener('popstate', function () {
 });
 
 function bindCapacitorBackButton() {
-    const capApp = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App;
-    if (capApp && typeof capApp.addListener === 'function') {
+    const capApp = getCapPlugin('App');
+    if (capApp && typeof capApp.addListener === 'function' && !window.__wafaBackBound) {
+        window.__wafaBackBound = true;
         capApp.addListener('backButton', function () {
             handleHardwareBack();
         });
@@ -575,6 +610,90 @@ function bindCapacitorBackButton() {
 
 window.addEventListener('DOMContentLoaded', bindCapacitorBackButton);
 window.addEventListener('load', bindCapacitorBackButton);
+
+function openStatementViewer(title, innerHtml) {
+    currentStatementTitle = (title || 'كشف_حساب').replace(/[\\/:*?"<>|]+/g, '_');
+    currentStatementHtml = `<html dir="rtl"><head><meta charset="UTF-8"><title>${title}</title><style>body{font-family:Tahoma,Arial,sans-serif;padding:20px;color:#222;}table{width:100%;border-collapse:collapse;margin-top:10px;}th,td{border:1px solid #ccc;padding:8px;text-align:right;}</style></head><body>${innerHtml}</body></html>`;
+    document.getElementById('statement-viewer-content').innerHTML = innerHtml;
+    document.getElementById('sms-overlay').style.display = 'block';
+    document.getElementById('statement-viewer-modal').style.display = 'block';
+    recordNavigationStep();
+}
+
+function closeStatementViewer(syncHistory = false) {
+    closeModalById('statement-viewer-modal', syncHistory);
+}
+
+function printCurrentStatement() {
+    const win = window.open('', '_blank');
+    if (win) {
+        win.document.write(currentStatementHtml);
+        win.document.close();
+        win.focus();
+        win.print();
+    } else {
+        window.print();
+    }
+}
+
+function utf8ToBase64(str) {
+    const bytes = new TextEncoder().encode(str);
+    let binary = '';
+    for (let i = 0; i < bytes.length; i++) {
+        binary += String.fromCharCode(bytes[i]);
+    }
+    return btoa(binary);
+}
+
+async function writeFileToDevice(fileName, contentStr, mimeType = 'application/octet-stream', shareAfter = true) {
+    let saved = false;
+    const fsPlugin = getCapPlugin('Filesystem');
+    const sharePlugin = getCapPlugin('Share');
+
+    if (fsPlugin && typeof fsPlugin.writeFile === 'function') {
+        try {
+            const writeRes = await fsPlugin.writeFile({
+                path: `WafaNet/${fileName}`,
+                data: utf8ToBase64(contentStr),
+                directory: 'DOCUMENTS',
+                recursive: true
+            });
+            saved = true;
+            if (shareAfter && sharePlugin && typeof sharePlugin.share === 'function' && writeRes && writeRes.uri) {
+                await sharePlugin.share({
+                    title: fileName,
+                    text: fileName,
+                    url: writeRes.uri,
+                    dialogTitle: 'حفظ أو مشاركة الملف'
+                });
+            }
+            return saved;
+        } catch (e) {}
+    }
+
+    try {
+        const blob = new Blob([contentStr], { type: mimeType });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = fileName;
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(() => {
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }, 1200);
+        saved = true;
+    } catch (e) {}
+
+    return saved;
+}
+
+async function downloadCurrentStatement() {
+    const fileName = `${currentStatementTitle}_${new Date().toISOString().slice(0, 10)}.html`;
+    const ok = await writeFileToDevice(fileName, currentStatementHtml, 'text/html;charset=utf-8', true);
+    showToast(ok ? `تم حفظ ومشاركة الكشف: ${fileName}` : 'تعذر تنزيل الكشف على الجهاز', 2600);
+}
 
 function openNav() {
     document.getElementById("mySidebar").style.width = "280px";
@@ -734,10 +853,7 @@ function exportAllPiggyInvoicesPDF() {
     }
     content += `</table>`;
 
-    const w = window.open('', '_blank');
-    w.document.write(`<html dir="rtl"><head><title>كشف حساب عام للفواتير</title></head><body style="font-family:Tahoma; padding:20px;">${content}</body></html>`);
-    w.document.close();
-    w.print();
+    openStatementViewer('كشف_حساب_عام_لفواتير_الحصالة', content);
 }
 
 function exportSinglePiggyInvoicePDF(invId) {
@@ -765,10 +881,7 @@ function exportSinglePiggyInvoicePDF(invId) {
     }
     content += `</table>`;
 
-    const w = window.open('', '_blank');
-    w.document.write(`<html dir="rtl"><head><title>كشف فاتورة - ${inv.title}</title></head><body style="font-family:Tahoma; padding:20px;">${content}</body></html>`);
-    w.document.close();
-    w.print();
+    openStatementViewer(`كشف_فاتورة_${inv.title}`, content);
 }
 
 function addPaymentToPiggyInvoice(inv, accId, amount, note) {
@@ -1193,10 +1306,7 @@ function exportAllPiggyPDF() {
     }
     content += `</table>`;
 
-    const w = window.open('', '_blank');
-    w.document.write(`<html dir="rtl"><head><title>كشف حساب عام للحصالة</title></head><body style="font-family:Tahoma; padding:20px;">${content}</body></html>`);
-    w.document.close();
-    w.print();
+    openStatementViewer('كشف_حساب_عام_للحصالة', content);
 }
 
 document.getElementById('export-piggy-customer-btn').onclick = () => {
@@ -1221,10 +1331,7 @@ document.getElementById('export-piggy-customer-btn').onclick = () => {
     }
     content += '</table>';
 
-    const w = window.open('', '_blank');
-    w.document.write(`<html dir="rtl"><head><title>كشف حساب الحصالة - ${c.name}</title></head><body style="font-family:Tahoma; padding:20px;">${content}</body></html>`);
-    w.document.close();
-    w.print();
+    openStatementViewer(`كشف_حساب_الحصالة_${c.name}`, content);
 };
 
 function updatePiggyCustomerList() {
@@ -1502,7 +1609,7 @@ document.getElementById('move-to-general-btn').onclick = () => {
 
 piggySearchInput.oninput = updatePiggyCustomerList;
 
-function saveBackupToPhoneStorage(backupJsonString, fileName) {
+async function saveBackupToPhoneStorage(backupJsonString, fileName, isManual = true) {
     let savedToPhone = false;
     try {
         localStorage.setItem('WafaNet_Latest_Backup_JSON', backupJsonString);
@@ -1511,33 +1618,14 @@ function saveBackupToPhoneStorage(backupJsonString, fileName) {
         savedToPhone = true;
     } catch (e) {}
 
-    if (window.AndroidApp && typeof window.AndroidApp.saveBackupFile === 'function') {
-        try {
-            window.AndroidApp.saveBackupFile(fileName, backupJsonString);
-            savedToPhone = true;
-        } catch (e) {}
-    } else if (window.Android && typeof window.Android.saveBackupFile === 'function') {
-        try {
-            window.Android.saveBackupFile(fileName, backupJsonString);
-            savedToPhone = true;
-        } catch (e) {}
-    }
+    const fsSaved = await writeFileToDevice(fileName, backupJsonString, 'application/json', isManual);
+    if (fsSaved) savedToPhone = true;
 
-    try {
-        const blob = new Blob([backupJsonString], { type: 'application/json' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.style.display = 'none';
-        a.href = url;
-        a.download = fileName;
-        document.body.appendChild(a);
-        a.click();
-        setTimeout(() => {
-            document.body.removeChild(a);
-            URL.revokeObjectURL(url);
-        }, 1500);
-        savedToPhone = true;
-    } catch (e) {}
+    if (window.AndroidApp && typeof window.AndroidApp.saveBackupFile === 'function') {
+        try { window.AndroidApp.saveBackupFile(fileName, backupJsonString); savedToPhone = true; } catch (e) {}
+    } else if (window.Android && typeof window.Android.saveBackupFile === 'function') {
+        try { window.Android.saveBackupFile(fileName, backupJsonString); savedToPhone = true; } catch (e) {}
+    }
 
     return savedToPhone;
 }
@@ -1565,7 +1653,7 @@ function autoTelegramBackup() {
     const timeStr = now.getHours() + "-" + now.getMinutes();
     const fileName = `WafaNet_AutoBackup_${dateStr}_${timeStr}.json`;
 
-    saveBackupToPhoneStorage(backupData, fileName);
+    saveBackupToPhoneStorage(backupData, fileName, false);
 
     const captionText = `🔄 نسخة احتياطية صامتة تلقائية (وفا نت)\n📅 التاريخ: ${now.toLocaleDateString('ar-EG')}\n⏰ الوقت: ${now.toLocaleTimeString('ar-EG')}\n👥 عدد الزبائن: ${customers.length}\n💰 إجمالي الديون: ${document.getElementById('total-amount').textContent}`;
     sendBackupToTelegram(backupData, fileName, captionText).catch(() => {});
@@ -1780,10 +1868,7 @@ function downloadLatePDF() {
     }
     content += `</table>`;
     
-    const w = window.open('','_blank');
-    w.document.write(`<html dir="rtl"><head><title>تقرير الديون المتأخرة</title></head><body style="font-family:Tahoma; padding:20px;">${content}</body></html>`);
-    w.document.close();
-    w.print();
+    openStatementViewer('تقرير_الديون_المتأخرة', content);
 }
 
 function openReportModal(type) {
@@ -1904,10 +1989,7 @@ function downloadFinancialSummaryPDF() {
     let content = `<h1 style="text-align:center; color:#16a085;">وفا نت - تقرير إحصائيات ومقارنة الأداء المالي</h1>`;
     content += `<div style="background:#f8f9fa; padding:15px; border-radius:5px; margin-top:20px; font-size:16px; line-height:1.8;">${resultsHtml}</div>`;
     
-    const w = window.open('','_blank');
-    w.document.write(`<html dir="rtl"><head><title>إحصائيات ومقارنة الأرباح</title></head><body style="font-family:Tahoma; padding:20px;">${content}</body></html>`);
-    w.document.close();
-    w.print();
+    openStatementViewer('إحصائيات_ومقارنة_الأرباح', content);
 }
 
 function getFilteredReportData() {
@@ -1984,10 +2066,7 @@ function downloadReportPDF() {
     }
     content += `</table>`;
     
-    const w = window.open('','_blank');
-    w.document.write(`<html dir="rtl"><head><title>${titleText}</title></head><body style="font-family:Tahoma; padding:20px;">${content}</body></html>`);
-    w.document.close();
-    w.print();
+    openStatementViewer(titleText, content);
 }
 
 function hideForms(){
@@ -2118,13 +2197,13 @@ document.getElementById('export-customer-btn').onclick = ()=>{
         content += `<tr><td>${tx.date}</td><td style="color:${color}">${tx.amount} شيكل</td><td>${typeText}</td><td>${tx.notes||''}</td></tr>`;
     });
     content += '</table>';
-    const w = window.open('','_blank'); w.document.write(`<html dir="rtl"><head><title>كشف ${c.name}</title></head><body>${content}</body></html>`); w.document.close(); w.print();
+    openStatementViewer(`كشف_${c.name}`, content);
 }
 
 document.getElementById('export-all-btn').onclick = ()=>{
     let content = `<h1>جميع الزبائن</h1>`;
     customers.forEach(c=>{ content += `<h2>${c.name} - الرصيد: ${c.balance} شيكل</h2>`; });
-    const w = window.open('','_blank'); w.document.write(`<html dir="rtl"><head><title>جميع الزبائن</title></head><body>${content}</body></html>`); w.document.close(); w.print();
+    openStatementViewer('جميع_الزبائن', content);
 }
 
 function showCustomerDetail(id){
@@ -2278,14 +2357,14 @@ document.getElementById('sms-customer-btn').onclick=()=>{
     window.location.href=`sms:${c.phone}?body=${encodeURIComponent(msg)}`;
 }
 
-document.getElementById('backup-btn').onclick = () => {
+document.getElementById('backup-btn').onclick = async () => {
     const backupData = JSON.stringify(buildFullBackupData());
     const now = new Date();
     const dateStr = now.toLocaleDateString('en-GB').replace(/\//g, '-');
     const timeStr = now.getHours() + "-" + now.getMinutes();
     const fileName = `WafaNet_Backup_${dateStr}_${timeStr}.json`;
 
-    const savedOnPhone = saveBackupToPhoneStorage(backupData, fileName);
+    const savedOnPhone = await saveBackupToPhoneStorage(backupData, fileName, true);
 
     const captionText = `✅ نسخة احتياطية جديدة (وفا نت)\n📅 التاريخ: ${now.toLocaleDateString('ar-EG')}\n⏰ الوقت: ${now.toLocaleTimeString('ar-EG')}\n👥 عدد الزبائن: ${customers.length}\n💰 إجمالي الديون: ${document.getElementById('total-amount').textContent}`;
 
