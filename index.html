@@ -87,6 +87,22 @@ h1,h2{text-align:center;margin-bottom:20px;color:#2c3e50;}
 </div>
 
 <div class="modal-overlay" id="sms-overlay"></div>
+
+<!-- Modal تعديل معاملة (دين / سداد / حصالة) بدون تفريغ القيمة -->
+<div class="modal" id="edit-tx-modal" style="max-width: 440px; width:95%; text-align:right;">
+    <h3 id="edit-tx-modal-title" style="text-align:center; margin-bottom:12px; color:#f39c12;">✏️ تعديل المعاملة</h3>
+    <div class="form-group">
+        <label>المبلغ (شيكل)</label>
+        <input type="number" id="edit-tx-amount-input">
+    </div>
+    <div class="form-group">
+        <label>ملاحظات</label>
+        <textarea id="edit-tx-notes-input"></textarea>
+    </div>
+    <button class="btn btn-add" onclick="confirmEditTxModal()" style="width:100%; margin:0 0 8px 0;">✅ حفظ التعديل</button>
+    <button class="btn back-btn" onclick="closeModalById('edit-tx-modal', true)" style="width:100%; margin:0;">إلغاء</button>
+</div>
+
 <div class="modal" id="sms-modal">
     <h3 id="sms-status">إرسال الرسائل</h3>
     <p id="sms-count">متبقي: 0</p>
@@ -413,6 +429,7 @@ let currentCustomerId = null;
 let currentPiggyId = null;
 let smsQueue = [];
 let currentReportType = '';
+let pendingTxEdit = null;
 
 const mainPage = document.getElementById('main-page');
 const customerDetail = document.getElementById('customer-detail');
@@ -443,6 +460,7 @@ function showToast(msg, duration = 2200) {
 
 function getCurrentActiveView() {
     const modalIds = [
+        'edit-tx-modal',
         'invoice-preview-modal',
         'trash-modal',
         'late-customers-modal',
@@ -483,6 +501,23 @@ function ensureMainHistoryAnchor() {
     } catch (e) {}
 }
 
+function exitAppNative() {
+    const capApp = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App;
+    if (capApp && typeof capApp.exitApp === 'function') {
+        capApp.exitApp();
+        return;
+    }
+    if (window.AndroidApp && typeof window.AndroidApp.exitApp === 'function') {
+        window.AndroidApp.exitApp();
+        return;
+    }
+    if (window.Android && typeof window.Android.exitApp === 'function') {
+        window.Android.exitApp();
+        return;
+    }
+    try { window.close(); } catch (e) {}
+}
+
 function handleHardwareBack() {
     const activeView = getCurrentActiveView();
 
@@ -510,14 +545,7 @@ function handleHardwareBack() {
 
     const now = Date.now();
     if (now - lastBackPressTime < 2200) {
-        if (window.AndroidApp && typeof window.AndroidApp.exitApp === 'function') {
-            window.AndroidApp.exitApp();
-        } else if (window.Android && typeof window.Android.exitApp === 'function') {
-            window.Android.exitApp();
-        } else {
-            try { window.close(); } catch (e) {}
-            showToast('يرجى الضغط على زر الرجوع مرة أخرى للخروج من التطبيق');
-        }
+        exitAppNative();
     } else {
         lastBackPressTime = now;
         try {
@@ -536,6 +564,18 @@ window.addEventListener('popstate', function () {
     }
 });
 
+function bindCapacitorBackButton() {
+    const capApp = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App;
+    if (capApp && typeof capApp.addListener === 'function') {
+        capApp.addListener('backButton', function () {
+            handleHardwareBack();
+        });
+    }
+}
+
+window.addEventListener('DOMContentLoaded', bindCapacitorBackButton);
+window.addEventListener('load', bindCapacitorBackButton);
+
 function openNav() {
     document.getElementById("mySidebar").style.width = "280px";
     document.getElementById("side-overlay").style.display = "block";
@@ -553,6 +593,7 @@ function closeNav(syncHistory = false) {
 function closeModalById(modalId, syncHistory = false) {
     const modal = document.getElementById(modalId);
     if (modal) modal.style.display = 'none';
+    if (modalId === 'edit-tx-modal') pendingTxEdit = null;
     const anyModalOpen = Array.from(document.querySelectorAll('.modal')).some(m => m.style.display === 'block');
     if (!anyModalOpen) {
         document.getElementById('sms-overlay').style.display = 'none';
@@ -1231,22 +1272,74 @@ function showPiggyTransactions() {
     });
 }
 
+function openEditTxModal(config) {
+    pendingTxEdit = config;
+    document.getElementById('edit-tx-modal-title').textContent = config.title || '✏️ تعديل المعاملة';
+    const amtInput = document.getElementById('edit-tx-amount-input');
+    const notesInput = document.getElementById('edit-tx-notes-input');
+    amtInput.value = String(config.amount ?? 0);
+    notesInput.value = String(config.notes ?? '');
+    document.getElementById('sms-overlay').style.display = 'block';
+    document.getElementById('edit-tx-modal').style.display = 'block';
+    recordNavigationStep();
+    setTimeout(() => {
+        amtInput.focus();
+    }, 50);
+}
+
+function confirmEditTxModal() {
+    if (!pendingTxEdit) return;
+    const rawAmt = document.getElementById('edit-tx-amount-input').value.trim();
+    const newNotes = document.getElementById('edit-tx-notes-input').value;
+    const parsedAmt = parseInt(rawAmt, 10);
+    if (!rawAmt || isNaN(parsedAmt)) {
+        alert('يرجى إدخال مبلغ صحيح');
+        return;
+    }
+
+    const cfg = pendingTxEdit;
+    if (cfg.scope === 'customer') {
+        const c = customers.find(item => item.id === currentCustomerId);
+        if (!c || !c.transactions || !c.transactions[cfg.index]) return;
+        const tx = c.transactions[cfg.index];
+        if (tx.type === 'debt') c.balance -= tx.amount;
+        else c.balance += tx.amount;
+        tx.amount = parsedAmt;
+        tx.notes = newNotes;
+        if (tx.type === 'debt') c.balance += tx.amount;
+        else c.balance -= tx.amount;
+        saveData();
+        closeModalById('edit-tx-modal', false);
+        showCustomerDetail(currentCustomerId);
+        showToast('تم حفظ تعديل المعاملة بنجاح ✅');
+    } else if (cfg.scope === 'piggy') {
+        const c = piggyCustomers.find(item => item.id === currentPiggyId);
+        if (!c || !c.transactions || !c.transactions[cfg.index]) return;
+        const tx = c.transactions[cfg.index];
+        if (tx.type === 'debt') c.balance -= tx.amount;
+        else c.balance += tx.amount;
+        tx.amount = parsedAmt;
+        tx.notes = newNotes;
+        if (tx.type === 'debt') c.balance += tx.amount;
+        else c.balance -= tx.amount;
+        savePiggyData();
+        closeModalById('edit-tx-modal', false);
+        showPiggyDetail(currentPiggyId);
+        showToast('تم حفظ تعديل معاملة الحصالة بنجاح ✅');
+    }
+}
+
 function editPiggyTx(idx) {
     const c = piggyCustomers.find(item => item.id === currentPiggyId);
+    if (!c || !c.transactions || !c.transactions[idx]) return;
     const tx = c.transactions[idx];
-    const newAmt = prompt("المبلغ الجديد:", tx.amount);
-    if (newAmt === null) return;
-    const newNote = prompt("الملاحظة الجديدة:", tx.notes || "");
-    if (newNote === null) return;
-
-    if (tx.type === 'debt') c.balance -= tx.amount;
-    else c.balance += tx.amount;
-    tx.amount = parseInt(newAmt) || 0;
-    tx.notes = newNote;
-    if (tx.type === 'debt') c.balance += tx.amount;
-    else c.balance -= tx.amount;
-    savePiggyData();
-    showPiggyDetail(currentPiggyId);
+    openEditTxModal({
+        scope: 'piggy',
+        index: idx,
+        title: '✏️ تعديل معاملة الحصالة',
+        amount: tx.amount,
+        notes: tx.notes || ''
+    });
 }
 
 function deletePiggyTx(idx) {
@@ -2058,17 +2151,15 @@ function showTransactions(){
 
 function editSingleTx(idx) {
     const c = customers.find(c => c.id === currentCustomerId);
+    if (!c || !c.transactions || !c.transactions[idx]) return;
     const tx = c.transactions[idx];
-    const newAmt = prompt("المبلغ الجديد:", tx.amount);
-    if (newAmt === null) return;
-    const newNote = prompt("الملاحظة الجديدة:", tx.notes || "");
-    if (newNote === null) return;
-
-    if(tx.type==='debt') c.balance-=tx.amount; else c.balance+=tx.amount;
-    tx.amount = parseInt(newAmt) || 0;
-    tx.notes = newNote;
-    if(tx.type==='debt') c.balance+=tx.amount; else c.balance-=tx.amount;
-    saveData(); showCustomerDetail(currentCustomerId);
+    openEditTxModal({
+        scope: 'customer',
+        index: idx,
+        title: tx.type === 'debt' ? '✏️ تعديل معاملة دين' : '✏️ تعديل معاملة سداد',
+        amount: tx.amount,
+        notes: tx.notes || ''
+    });
 }
 
 function deleteSingleTx(idx) {
