@@ -581,7 +581,7 @@ window.addEventListener('load', bindCapacitorBackButton);
 
 function openStatementViewer(title, innerHtml) {
     currentStatementTitle = (title || 'كشف_حساب').replace(/[\\/:*?"<>|]+/g, '_');
-    currentStatementHtml = `<html dir="rtl"><head><meta charset="UTF-8"><title>${title}</title><style>body{font-family:Tahoma,Arial,sans-serif;padding:20px;color:#222;}table{width:100%;border-collapse:collapse;margin-top:10px;}th,td{border:1px solid #ccc;padding:8px;text-align:right;}</style></head><body>${innerHtml}</body></html>`;
+    currentStatementHtml = innerHtml || '';
     document.getElementById('statement-viewer-content').innerHTML = innerHtml;
     document.getElementById('sms-overlay').style.display = 'block';
     document.getElementById('statement-viewer-modal').style.display = 'block';
@@ -600,56 +600,169 @@ function utf8ToBase64(str) {
     return btoa(binary);
 }
 
-function htmlToPlainLines(htmlStr) {
-    const temp = document.createElement('div');
-    temp.innerHTML = htmlStr;
-    const text = temp.innerText || temp.textContent || '';
-    return text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-}
+function extractStatementRows(htmlStr) {
+    const parser = new DOMParser();
+    const doc = parser.parseFromString(htmlStr, 'text/html');
 
-function escapePdfText(str) {
-    return String(str || '')
-        .replace(/[^\x20-\x7E]/g, '?')
-        .replace(/\\/g, '\\\\')
-        .replace(/\(/g, '\\(')
-        .replace(/\)/g, '\\)');
-}
+    const titleEl = doc.querySelector('h1, h2, h3');
+    const titleText = titleEl ? titleEl.textContent.trim() : currentStatementTitle;
 
-function buildSimplePdfBase64(title, htmlStr) {
-    const lines = [title, ...htmlToPlainLines(htmlStr)].slice(0, 42);
-    let textOps = 'BT\n/F1 12 Tf\n40 790 Td\n16 TL\n';
-    lines.forEach((line, idx) => {
-        const safe = escapePdfText(line.slice(0, 75));
-        if (idx === 0) {
-            textOps += `(${safe}) Tj\n`;
-        } else {
-            textOps += `T* (${safe}) Tj\n`;
+    const metaLines = [];
+    doc.querySelectorAll('p, div').forEach(el => {
+        if (el.closest('table')) return;
+        const txt = (el.textContent || '').replace(/\s+/g, ' ').trim();
+        if (txt && txt !== titleText && !metaLines.includes(txt) && txt.length < 180) {
+            metaLines.push(txt);
         }
     });
-    textOps += 'ET\n';
 
-    const objects = [
-        '1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n',
-        '2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n',
-        '3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>\nendobj\n',
-        `4 0 obj\n<< /Length ${textOps.length} >>\nstream\n${textOps}endstream\nendobj\n`,
-        '5 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n'
-    ];
+    const headers = [];
+    doc.querySelectorAll('table tr:first-child th, table tr:first-child td').forEach(cell => {
+        headers.push((cell.textContent || '').trim());
+    });
 
-    let pdf = '%PDF-1.4\n';
+    const rows = [];
+    doc.querySelectorAll('table tr').forEach((tr, idx) => {
+        if (idx === 0 && tr.querySelector('th')) return;
+        const cells = Array.from(tr.querySelectorAll('td, th')).map(c => (c.textContent || '').trim());
+        if (cells.length > 0) rows.push(cells);
+    });
+
+    return { titleText, metaLines: metaLines.slice(0, 4), headers, rows };
+}
+
+function renderStatementToJpegBase64(title, htmlStr) {
+    const data = extractStatementRows(htmlStr);
+    const width = 1240;
+    const rowHeight = 52;
+    const headerHeight = 64;
+    const baseTop = 250;
+    const height = Math.max(1200, baseTop + headerHeight + (Math.max(1, data.rows.length) * rowHeight) + 120);
+
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, width, height);
+
+    ctx.direction = 'rtl';
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+
+    ctx.fillStyle = '#2c3e50';
+    ctx.font = 'bold 34px Tahoma, Arial, sans-serif';
+    ctx.fillText(data.titleText || title, width - 50, 65);
+
+    ctx.fillStyle = '#444444';
+    ctx.font = '22px Tahoma, Arial, sans-serif';
+    let yMeta = 120;
+    data.metaLines.forEach(line => {
+        ctx.fillText(line.slice(0, 95), width - 50, yMeta);
+        yMeta += 34;
+    });
+
+    const tableX = 50;
+    const tableW = width - 100;
+    const colCount = Math.max(1, data.headers.length || (data.rows[0] ? data.rows[0].length : 1));
+    const colW = tableW / colCount;
+    let y = Math.max(baseTop, yMeta + 20);
+
+    if (data.headers.length > 0) {
+        ctx.fillStyle = '#2c3e50';
+        ctx.fillRect(tableX, y, tableW, headerHeight);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 22px Tahoma, Arial, sans-serif';
+        data.headers.forEach((h, i) => {
+            const cellRight = tableX + tableW - (i * colW) - 14;
+            ctx.fillText(h, cellRight, y + headerHeight / 2);
+        });
+        y += headerHeight;
+    }
+
+    ctx.font = '20px Tahoma, Arial, sans-serif';
+    if (data.rows.length === 0) {
+        ctx.strokeStyle = '#cccccc';
+        ctx.strokeRect(tableX, y, tableW, rowHeight);
+        ctx.fillStyle = '#666666';
+        ctx.textAlign = 'center';
+        ctx.fillText('لا توجد بيانات للعرض', width / 2, y + rowHeight / 2);
+        ctx.textAlign = 'right';
+        y += rowHeight;
+    } else {
+        data.rows.forEach((r, rIdx) => {
+            if (rIdx % 2 === 1) {
+                ctx.fillStyle = '#f8f9fa';
+                ctx.fillRect(tableX, y, tableW, rowHeight);
+            }
+            ctx.strokeStyle = '#d0d7de';
+            ctx.strokeRect(tableX, y, tableW, rowHeight);
+
+            for (let cIdx = 0; cIdx < colCount; cIdx++) {
+                const val = String(r[cIdx] || '');
+                const cellRight = tableX + tableW - (cIdx * colW) - 14;
+                ctx.fillStyle = '#222222';
+                ctx.fillText(val.slice(0, 42), cellRight, y + rowHeight / 2);
+            }
+            y += rowHeight;
+        });
+    }
+
+    const dataUrl = canvas.toDataURL('image/jpeg', 0.92);
+    const base64Jpeg = dataUrl.split(',')[1];
+    return { base64Jpeg, imgW: width, imgH: height };
+}
+
+function buildArabicPdfBase64(title, htmlStr) {
+    const { base64Jpeg, imgW, imgH } = renderStatementToJpegBase64(title, htmlStr);
+    const binaryJpeg = atob(base64Jpeg);
+    const jpegLen = binaryJpeg.length;
+
+    const pageW = 595;
+    const pageH = 842;
+    const margin = 24;
+    const drawW = pageW - margin * 2;
+    const drawH = Math.min(pageH - margin * 2, (drawW * imgH) / imgW);
+    const xPos = margin;
+    const yPos = pageH - margin - drawH;
+
+    const contentStream = `q\n${drawW.toFixed(2)} 0 0 ${drawH.toFixed(2)} ${xPos.toFixed(2)} ${yPos.toFixed(2)} cm\n/Im1 Do\nQ\n`;
+
+    const part1 =
+        '%PDF-1.4\n' +
+        '1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n' +
+        '2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n' +
+        `3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pageW} ${pageH}] /Resources << /XObject << /Im1 4 0 R >> >> /Contents 5 0 R >>\nendobj\n` +
+        `4 0 obj\n<< /Type /XObject /Subtype /Image /Width ${imgW} /Height ${imgH} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpegLen} >>\nstream\n`;
+
+    const part2 =
+        '\nendstream\nendobj\n' +
+        `5 0 obj\n<< /Length ${contentStream.length} >>\nstream\n${contentStream}endstream\nendobj\n`;
+
     const offsets = [0];
-    for (const obj of objects) {
-        offsets.push(pdf.length);
-        pdf += obj;
-    }
-    const xrefStart = pdf.length;
-    pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
-    for (let i = 1; i <= objects.length; i++) {
-        pdf += String(offsets[i]).padStart(10, '0') + ' 00000 n \n';
-    }
-    pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefStart}\n%%EOF`;
+    offsets.push(part1.indexOf('1 0 obj'));
+    offsets.push(part1.indexOf('2 0 obj'));
+    offsets.push(part1.indexOf('3 0 obj'));
+    offsets.push(part1.indexOf('4 0 obj'));
+    const obj5Offset = part1.length + '\nendstream\nendobj\n'.length;
+    offsets.push(obj5Offset);
 
-    return btoa(pdf);
+    const pdfBeforeXref = part1 + binaryJpeg + part2;
+    const xrefOffset = pdfBeforeXref.length;
+
+    let xref = `xref\n0 6\n0000000000 65535 f \n`;
+    for (let i = 1; i <= 5; i++) {
+        xref += String(offsets[i]).padStart(10, '0') + ' 00000 n \n';
+    }
+    xref += `trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF`;
+
+    const fullBinary = pdfBeforeXref + xref;
+    let out = '';
+    for (let i = 0; i < fullBinary.length; i++) {
+        out += String.fromCharCode(fullBinary.charCodeAt(i) & 0xff);
+    }
+    return btoa(out);
 }
 
 async function writeFileToDevice(fileName, contentStr, mimeType = 'application/octet-stream', base64Override = null) {
@@ -705,7 +818,7 @@ async function writeFileToDevice(fileName, contentStr, mimeType = 'application/o
 
 async function downloadCurrentStatement() {
     const fileName = `${currentStatementTitle}_${new Date().toISOString().slice(0, 10)}.pdf`;
-    const pdfBase64 = buildSimplePdfBase64(currentStatementTitle, currentStatementHtml);
+    const pdfBase64 = buildArabicPdfBase64(currentStatementTitle, currentStatementHtml);
     const ok = await writeFileToDevice(fileName, currentStatementHtml, 'application/pdf', pdfBase64);
     const msg = ok ? `تم حفظ ملف PDF على الهاتف: WafaNet/${fileName}` : 'تعذر حفظ ملف PDF';
     showToast(msg, 3000);
