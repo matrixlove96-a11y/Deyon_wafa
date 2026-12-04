@@ -676,13 +676,15 @@ function extractStatementRows(htmlStr) {
 
 function renderStatementPagesToJpeg(title, htmlStr) {
     const data = extractStatementRows(htmlStr);
-    const width = 1240;
-    const rowsPerPage = 28;
+    const isAllCustomers = String(title || '').includes('جميع_الزبائن') || String(title || '').includes('All_Customers');
+    const width = isAllCustomers ? 960 : 1240;
+    const jpegQuality = isAllCustomers ? 0.78 : 0.9;
+    const rowsPerPage = isAllCustomers ? 45 : 28;
     const allRows = data.rows.length > 0 ? data.rows : [['لا توجد معاملات أو بيانات للعرض']];
     const totalPages = Math.max(1, Math.ceil(allRows.length / rowsPerPage));
     const colCount = Math.max(1, data.headers.length || (allRows[0] ? allRows[0].length : 1));
-    const tableX = 50;
-    const tableW = width - 100;
+    const tableX = 40;
+    const tableW = width - 80;
     const colW = tableW / colCount;
 
     const pages = [];
@@ -690,10 +692,10 @@ function renderStatementPagesToJpeg(title, htmlStr) {
     for (let pageIdx = 0; pageIdx < totalPages; pageIdx++) {
         const startIdx = pageIdx * rowsPerPage;
         const pageRows = allRows.slice(startIdx, startIdx + rowsPerPage);
-        const rowHeight = 46;
-        const headerHeight = 56;
-        const topMargin = pageIdx === 0 ? 220 : 110;
-        const height = Math.max(900, topMargin + headerHeight + (pageRows.length * rowHeight) + 90);
+        const rowHeight = isAllCustomers ? 38 : 46;
+        const headerHeight = isAllCustomers ? 48 : 56;
+        const topMargin = pageIdx === 0 ? 200 : 95;
+        const height = Math.max(850, topMargin + headerHeight + (pageRows.length * rowHeight) + 80);
 
         const canvas = document.createElement('canvas');
         canvas.width = width;
@@ -709,37 +711,37 @@ function renderStatementPagesToJpeg(title, htmlStr) {
 
         if (pageIdx === 0) {
             ctx.fillStyle = '#2c3e50';
-            ctx.font = 'bold 34px Tahoma, Arial, sans-serif';
-            ctx.fillText(data.titleText || title, width - 50, 58);
+            ctx.font = isAllCustomers ? 'bold 28px Tahoma, Arial, sans-serif' : 'bold 34px Tahoma, Arial, sans-serif';
+            ctx.fillText(data.titleText || title, width - 40, 52);
 
             ctx.fillStyle = '#333333';
-            ctx.font = '22px Tahoma, Arial, sans-serif';
-            let yMeta = 108;
+            ctx.font = isAllCustomers ? '19px Tahoma, Arial, sans-serif' : '22px Tahoma, Arial, sans-serif';
+            let yMeta = 96;
             data.metaLines.forEach(line => {
-                ctx.fillText(line.slice(0, 100), width - 50, yMeta);
-                yMeta += 32;
+                ctx.fillText(line.slice(0, 100), width - 40, yMeta);
+                yMeta += 28;
             });
         } else {
             ctx.fillStyle = '#2c3e50';
-            ctx.font = 'bold 26px Tahoma, Arial, sans-serif';
-            ctx.fillText(`${data.titleText || title} - صفحة ${pageIdx + 1} من ${totalPages}`, width - 50, 52);
+            ctx.font = 'bold 24px Tahoma, Arial, sans-serif';
+            ctx.fillText(`${data.titleText || title} - صفحة ${pageIdx + 1} من ${totalPages}`, width - 40, 48);
         }
 
-        let y = pageIdx === 0 ? Math.max(210, (108 + data.metaLines.length * 32) + 12) : 95;
+        let y = pageIdx === 0 ? Math.max(185, (96 + data.metaLines.length * 28) + 10) : 84;
 
         if (data.headers.length > 0 && data.rows.length > 0) {
             ctx.fillStyle = '#2c3e50';
             ctx.fillRect(tableX, y, tableW, headerHeight);
             ctx.fillStyle = '#ffffff';
-            ctx.font = 'bold 22px Tahoma, Arial, sans-serif';
+            ctx.font = isAllCustomers ? 'bold 19px Tahoma, Arial, sans-serif' : 'bold 22px Tahoma, Arial, sans-serif';
             data.headers.forEach((h, i) => {
-                const cellRight = tableX + tableW - (i * colW) - 14;
+                const cellRight = tableX + tableW - (i * colW) - 12;
                 ctx.fillText(h, cellRight, y + headerHeight / 2);
             });
             y += headerHeight;
         }
 
-        ctx.font = '21px Tahoma, Arial, sans-serif';
+        ctx.font = isAllCustomers ? '18px Tahoma, Arial, sans-serif' : '21px Tahoma, Arial, sans-serif';
         if (data.rows.length === 0) {
             ctx.strokeStyle = '#cccccc';
             ctx.strokeRect(tableX, y, tableW, rowHeight);
@@ -759,7 +761,7 @@ function renderStatementPagesToJpeg(title, htmlStr) {
 
                 for (let cIdx = 0; cIdx < colCount; cIdx++) {
                     const val = String(r[cIdx] || '');
-                    const cellRight = tableX + tableW - (cIdx * colW) - 14;
+                    const cellRight = tableX + tableW - (cIdx * colW) - 12;
                     ctx.fillStyle = '#1f2937';
                     ctx.fillText(val.slice(0, 48), cellRight, y + rowHeight / 2);
                 }
@@ -768,12 +770,12 @@ function renderStatementPagesToJpeg(title, htmlStr) {
         }
 
         ctx.fillStyle = '#6b7280';
-        ctx.font = '18px Tahoma, Arial, sans-serif';
+        ctx.font = '16px Tahoma, Arial, sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText(`صفحة ${pageIdx + 1} من ${totalPages}`, width / 2, height - 28);
+        ctx.fillText(`صفحة ${pageIdx + 1} من ${totalPages}`, width / 2, height - 24);
         ctx.textAlign = 'right';
 
-        const dataUrl = canvas.toDataURL('image/jpeg', 0.9);
+        const dataUrl = canvas.toDataURL('image/jpeg', jpegQuality);
         pages.push({
             base64Jpeg: dataUrl.split(',')[1],
             imgW: width,
@@ -873,7 +875,7 @@ function buildArabicPdfBase64(title, htmlStr) {
 }
 
 async function writeFileToDevice(fileName, contentStr, mimeType = 'application/octet-stream', base64Override = null) {
-    let saved = false;
+    let lastError = '';
     const fsPlugin = getCapPlugin('Filesystem');
     const dataToWrite = base64Override || utf8ToBase64(contentStr);
 
@@ -891,11 +893,11 @@ async function writeFileToDevice(fileName, contentStr, mimeType = 'application/o
                     directory: t.dir,
                     recursive: true
                 });
-                saved = true;
-                break;
-            } catch (e) {}
+                return { ok: true, location: `${t.dir}/WafaNet/${fileName}` };
+            } catch (e) {
+                lastError = (e && e.message) ? e.message : String(e);
+            }
         }
-        if (saved) return true;
     }
 
     try {
@@ -915,23 +917,29 @@ async function writeFileToDevice(fileName, contentStr, mimeType = 'application/o
         setTimeout(() => {
             document.body.removeChild(a);
             URL.revokeObjectURL(url);
-        }, 1500);
-        saved = true;
-    } catch (e) {}
+        }, 2000);
+        return { ok: true, location: `Downloads/${fileName}` };
+    } catch (e) {
+        lastError = (e && e.message) ? e.message : String(e);
+    }
 
-    return saved;
+    return { ok: false, error: lastError || 'تعذر الوصول إلى نظام الملفات' };
 }
 
 async function downloadCurrentStatement() {
     try {
+        showToast('جاري تجهيز ملف PDF...', 1800);
         const fileName = buildSafePdfFileName(currentStatementTitle);
         const pdfBase64 = buildArabicPdfBase64(currentStatementTitle, currentStatementHtml);
         if (!pdfBase64) {
             throw new Error('فشل توليد محتوى PDF');
         }
-        const ok = await writeFileToDevice(fileName, currentStatementHtml, 'application/pdf', pdfBase64);
-        const msg = ok ? `تم حفظ ملف PDF على الهاتف: WafaNet/${fileName}` : 'تعذر حفظ ملف PDF';
-        showToast(msg, 3000);
+        const res = await writeFileToDevice(fileName, currentStatementHtml, 'application/pdf', pdfBase64);
+        if (!res || !res.ok) {
+            throw new Error(res && res.error ? res.error : 'تعذر حفظ ملف PDF');
+        }
+        const msg = `تم حفظ ملف PDF بنجاح: ${res.location}`;
+        showToast(msg, 3200);
         alert(msg);
     } catch (err) {
         const errMsg = `خطأ أثناء تصدير PDF: ${err && err.message ? err.message : err}`;
@@ -1851,7 +1859,7 @@ async function saveBackupToPhoneStorage(backupJsonString, fileName, isManual = t
     } catch (e) {}
 
     const fsSaved = await writeFileToDevice(fileName, backupJsonString, 'application/json', null);
-    if (fsSaved) savedToPhone = true;
+    if (fsSaved && fsSaved.ok) savedToPhone = true;
 
     if (window.AndroidApp && typeof window.AndroidApp.saveBackupFile === 'function') {
         try { window.AndroidApp.saveBackupFile(fileName, backupJsonString); savedToPhone = true; } catch (e) {}
