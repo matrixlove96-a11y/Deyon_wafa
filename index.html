@@ -674,162 +674,202 @@ function extractStatementRows(htmlStr) {
     return { titleText, metaLines: metaLines.slice(0, 5), headers, rows };
 }
 
-function renderStatementToJpegBase64(title, htmlStr) {
+function renderStatementPagesToJpeg(title, htmlStr) {
     const data = extractStatementRows(htmlStr);
     const width = 1240;
-    const rowsCount = Math.max(1, data.rows.length);
-    const rowHeight = rowsCount > 80 ? 40 : (rowsCount > 40 ? 48 : 56);
-    const headerHeight = 64;
-    const baseTop = 260;
-    const rawHeight = baseTop + headerHeight + (rowsCount * rowHeight) + 120;
-    const height = Math.min(16384, Math.max(1200, rawHeight));
-
-    const canvas = document.createElement('canvas');
-    canvas.width = width;
-    canvas.height = height;
-    const ctx = canvas.getContext('2d');
-
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, width, height);
-
-    ctx.direction = 'rtl';
-    ctx.textAlign = 'right';
-    ctx.textBaseline = 'middle';
-
-    ctx.fillStyle = '#2c3e50';
-    ctx.font = 'bold 34px Tahoma, Arial, sans-serif';
-    ctx.fillText(data.titleText || title, width - 50, 65);
-
-    ctx.fillStyle = '#333333';
-    ctx.font = '22px Tahoma, Arial, sans-serif';
-    let yMeta = 120;
-    data.metaLines.forEach(line => {
-        ctx.fillText(line.slice(0, 100), width - 50, yMeta);
-        yMeta += 34;
-    });
-
+    const rowsPerPage = 28;
+    const allRows = data.rows.length > 0 ? data.rows : [['لا توجد معاملات أو بيانات للعرض']];
+    const totalPages = Math.max(1, Math.ceil(allRows.length / rowsPerPage));
+    const colCount = Math.max(1, data.headers.length || (allRows[0] ? allRows[0].length : 1));
     const tableX = 50;
     const tableW = width - 100;
-    const colCount = Math.max(1, data.headers.length || (data.rows[0] ? data.rows[0].length : 1));
     const colW = tableW / colCount;
-    let y = Math.max(baseTop, yMeta + 24);
 
-    if (data.headers.length > 0) {
-        ctx.fillStyle = '#2c3e50';
-        ctx.fillRect(tableX, y, tableW, headerHeight);
+    const pages = [];
+
+    for (let pageIdx = 0; pageIdx < totalPages; pageIdx++) {
+        const startIdx = pageIdx * rowsPerPage;
+        const pageRows = allRows.slice(startIdx, startIdx + rowsPerPage);
+        const rowHeight = 46;
+        const headerHeight = 56;
+        const topMargin = pageIdx === 0 ? 220 : 110;
+        const height = Math.max(900, topMargin + headerHeight + (pageRows.length * rowHeight) + 90);
+
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+
         ctx.fillStyle = '#ffffff';
-        ctx.font = 'bold 22px Tahoma, Arial, sans-serif';
-        data.headers.forEach((h, i) => {
-            const cellRight = tableX + tableW - (i * colW) - 14;
-            ctx.fillText(h, cellRight, y + headerHeight / 2);
-        });
-        y += headerHeight;
-    }
+        ctx.fillRect(0, 0, width, height);
 
-    ctx.font = rowsCount > 80 ? '16px Tahoma, Arial, sans-serif' : '20px Tahoma, Arial, sans-serif';
-    if (data.rows.length === 0) {
-        ctx.strokeStyle = '#cccccc';
-        ctx.strokeRect(tableX, y, tableW, rowHeight);
-        ctx.fillStyle = '#666666';
-        ctx.textAlign = 'center';
-        ctx.fillText('لا توجد معاملات أو بيانات للعرض', width / 2, y + rowHeight / 2);
+        ctx.direction = 'rtl';
         ctx.textAlign = 'right';
-        y += rowHeight;
-    } else {
-        data.rows.forEach((r, rIdx) => {
-            if (y + rowHeight > height - 30) return;
-            if (rIdx % 2 === 1) {
-                ctx.fillStyle = '#f8f9fa';
-                ctx.fillRect(tableX, y, tableW, rowHeight);
-            }
-            ctx.strokeStyle = '#d0d7de';
-            ctx.strokeRect(tableX, y, tableW, rowHeight);
+        ctx.textBaseline = 'middle';
 
-            for (let cIdx = 0; cIdx < colCount; cIdx++) {
-                const val = String(r[cIdx] || '');
-                const cellRight = tableX + tableW - (cIdx * colW) - 14;
-                ctx.fillStyle = '#222222';
-                ctx.fillText(val.slice(0, 45), cellRight, y + rowHeight / 2);
-            }
+        if (pageIdx === 0) {
+            ctx.fillStyle = '#2c3e50';
+            ctx.font = 'bold 34px Tahoma, Arial, sans-serif';
+            ctx.fillText(data.titleText || title, width - 50, 58);
+
+            ctx.fillStyle = '#333333';
+            ctx.font = '22px Tahoma, Arial, sans-serif';
+            let yMeta = 108;
+            data.metaLines.forEach(line => {
+                ctx.fillText(line.slice(0, 100), width - 50, yMeta);
+                yMeta += 32;
+            });
+        } else {
+            ctx.fillStyle = '#2c3e50';
+            ctx.font = 'bold 26px Tahoma, Arial, sans-serif';
+            ctx.fillText(`${data.titleText || title} - صفحة ${pageIdx + 1} من ${totalPages}`, width - 50, 52);
+        }
+
+        let y = pageIdx === 0 ? Math.max(210, (108 + data.metaLines.length * 32) + 12) : 95;
+
+        if (data.headers.length > 0 && data.rows.length > 0) {
+            ctx.fillStyle = '#2c3e50';
+            ctx.fillRect(tableX, y, tableW, headerHeight);
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 22px Tahoma, Arial, sans-serif';
+            data.headers.forEach((h, i) => {
+                const cellRight = tableX + tableW - (i * colW) - 14;
+                ctx.fillText(h, cellRight, y + headerHeight / 2);
+            });
+            y += headerHeight;
+        }
+
+        ctx.font = '21px Tahoma, Arial, sans-serif';
+        if (data.rows.length === 0) {
+            ctx.strokeStyle = '#cccccc';
+            ctx.strokeRect(tableX, y, tableW, rowHeight);
+            ctx.fillStyle = '#666666';
+            ctx.textAlign = 'center';
+            ctx.fillText('لا توجد معاملات أو بيانات للعرض', width / 2, y + rowHeight / 2);
+            ctx.textAlign = 'right';
             y += rowHeight;
+        } else {
+            pageRows.forEach((r, rIdx) => {
+                if (rIdx % 2 === 1) {
+                    ctx.fillStyle = '#f8f9fa';
+                    ctx.fillRect(tableX, y, tableW, rowHeight);
+                }
+                ctx.strokeStyle = '#d0d7de';
+                ctx.strokeRect(tableX, y, tableW, rowHeight);
+
+                for (let cIdx = 0; cIdx < colCount; cIdx++) {
+                    const val = String(r[cIdx] || '');
+                    const cellRight = tableX + tableW - (cIdx * colW) - 14;
+                    ctx.fillStyle = '#1f2937';
+                    ctx.fillText(val.slice(0, 48), cellRight, y + rowHeight / 2);
+                }
+                y += rowHeight;
+            });
+        }
+
+        ctx.fillStyle = '#6b7280';
+        ctx.font = '18px Tahoma, Arial, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(`صفحة ${pageIdx + 1} من ${totalPages}`, width / 2, height - 28);
+        ctx.textAlign = 'right';
+
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.9);
+        pages.push({
+            base64Jpeg: dataUrl.split(',')[1],
+            imgW: width,
+            imgH: height
         });
     }
 
-    const dataUrl = canvas.toDataURL('image/jpeg', 0.88);
-    const base64Jpeg = dataUrl.split(',')[1];
-    return { base64Jpeg, imgW: width, imgH: height };
+    return pages;
 }
 
 function buildArabicPdfBase64(title, htmlStr) {
-    const { base64Jpeg, imgW, imgH } = renderStatementToJpegBase64(title, htmlStr);
-    const jpegBytes = base64ToUint8(base64Jpeg);
-    const jpegLen = jpegBytes.length;
-
+    const pages = renderStatementPagesToJpeg(title, htmlStr);
     const encoder = new TextEncoder();
     const pageW = 595;
     const pageH = 842;
-    const margin = 24;
-    const drawW = pageW - margin * 2;
-    const drawH = Math.min(pageH - margin * 2, (drawW * imgH) / imgW);
-    const xPos = margin;
-    const yPos = pageH - margin - drawH;
+    const margin = 20;
+    const maxDrawW = pageW - margin * 2;
+    const maxDrawH = pageH - margin * 2;
 
-    const contentStreamStr = `q\n${drawW.toFixed(2)} 0 0 ${drawH.toFixed(2)} ${xPos.toFixed(2)} ${yPos.toFixed(2)} cm\n/Im1 Do\nQ\n`;
-    const contentStreamBytes = encoder.encode(contentStreamStr);
+    const objects = [];
+    const pageObjNums = [];
+    let nextObjNum = 3;
 
-    const headerStr = '%PDF-1.4\n';
-    const obj1Str = '1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n';
-    const obj2Str = '2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n';
-    const obj3Str = `3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pageW} ${pageH}] /Resources << /XObject << /Im1 4 0 R >> >> /Contents 5 0 R >>\nendobj\n`;
-    const obj4HeadStr = `4 0 obj\n<< /Type /XObject /Subtype /Image /Width ${imgW} /Height ${imgH} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpegLen} >>\nstream\n`;
-    const obj4TailStr = '\nendstream\nendobj\n';
-    const obj5HeadStr = `5 0 obj\n<< /Length ${contentStreamBytes.length} >>\nstream\n`;
-    const obj5TailStr = 'endstream\nendobj\n';
+    const pageDescriptors = pages.map(p => {
+        const imgObjNum = nextObjNum++;
+        const contentObjNum = nextObjNum++;
+        const pageObjNum = nextObjNum++;
+        pageObjNums.push(pageObjNum);
 
-    const headerBytes = encoder.encode(headerStr);
-    const obj1Bytes = encoder.encode(obj1Str);
-    const obj2Bytes = encoder.encode(obj2Str);
-    const obj3Bytes = encoder.encode(obj3Str);
-    const obj4HeadBytes = encoder.encode(obj4HeadStr);
-    const obj4TailBytes = encoder.encode(obj4TailStr);
-    const obj5HeadBytes = encoder.encode(obj5HeadStr);
-    const obj5TailBytes = encoder.encode(obj5TailStr);
+        const jpegBytes = base64ToUint8(p.base64Jpeg);
+        const scale = Math.min(maxDrawW / p.imgW, maxDrawH / p.imgH);
+        const drawW = p.imgW * scale;
+        const drawH = p.imgH * scale;
+        const xPos = (pageW - drawW) / 2;
+        const yPos = pageH - margin - drawH;
 
+        const streamStr = `q\n${drawW.toFixed(2)} 0 0 ${drawH.toFixed(2)} ${xPos.toFixed(2)} ${yPos.toFixed(2)} cm\n/Im${imgObjNum} Do\nQ\n`;
+        const streamBytes = encoder.encode(streamStr);
+
+        return {
+            imgObjNum,
+            contentObjNum,
+            pageObjNum,
+            imgW: p.imgW,
+            imgH: p.imgH,
+            jpegBytes,
+            streamBytes
+        };
+    });
+
+    const obj1Bytes = encoder.encode('1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');
+    const obj2Bytes = encoder.encode(`2 0 obj\n<< /Type /Pages /Kids [${pageObjNums.map(n => `${n} 0 R`).join(' ')}] /Count ${pageObjNums.length} >>\nendobj\n`);
+    objects.push({ num: 1, bytes: obj1Bytes });
+    objects.push({ num: 2, bytes: obj2Bytes });
+
+    pageDescriptors.forEach(pd => {
+        const imgHead = encoder.encode(
+            `${pd.imgObjNum} 0 obj\n<< /Type /XObject /Subtype /Image /Width ${pd.imgW} /Height ${pd.imgH} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${pd.jpegBytes.length} >>\nstream\n`
+        );
+        const imgTail = encoder.encode('\nendstream\nendobj\n');
+        objects.push({ num: pd.imgObjNum, bytes: concatUint8Arrays([imgHead, pd.jpegBytes, imgTail]) });
+
+        const cntHead = encoder.encode(`${pd.contentObjNum} 0 obj\n<< /Length ${pd.streamBytes.length} >>\nstream\n`);
+        const cntTail = encoder.encode('endstream\nendobj\n');
+        objects.push({ num: pd.contentObjNum, bytes: concatUint8Arrays([cntHead, pd.streamBytes, cntTail]) });
+
+        const pageBytes = encoder.encode(
+            `${pd.pageObjNum} 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pageW} ${pageH}] /Resources << /XObject << /Im${pd.imgObjNum} ${pd.imgObjNum} 0 R >> >> /Contents ${pd.contentObjNum} 0 R >>\nendobj\n`
+        );
+        objects.push({ num: pd.pageObjNum, bytes: pageBytes });
+    });
+
+    objects.sort((a, b) => a.num - b.num);
+
+    const headerBytes = encoder.encode('%PDF-1.4\n');
     let cursor = headerBytes.length;
-    const offset1 = cursor; cursor += obj1Bytes.length;
-    const offset2 = cursor; cursor += obj2Bytes.length;
-    const offset3 = cursor; cursor += obj3Bytes.length;
-    const offset4 = cursor; cursor += obj4HeadBytes.length + jpegBytes.length + obj4TailBytes.length;
-    const offset5 = cursor; cursor += obj5HeadBytes.length + contentStreamBytes.length + obj5TailBytes.length;
+    const offsets = new Map();
+
+    const bodyParts = [headerBytes];
+    objects.forEach(obj => {
+        offsets.set(obj.num, cursor);
+        bodyParts.push(obj.bytes);
+        cursor += obj.bytes.length;
+    });
 
     const xrefOffset = cursor;
-    const xrefStr =
-        `xref\n0 6\n` +
-        `0000000000 65535 f \n` +
-        `${String(offset1).padStart(10, '0')} 00000 n \n` +
-        `${String(offset2).padStart(10, '0')} 00000 n \n` +
-        `${String(offset3).padStart(10, '0')} 00000 n \n` +
-        `${String(offset4).padStart(10, '0')} 00000 n \n` +
-        `${String(offset5).padStart(10, '0')} 00000 n \n` +
-        `trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF`;
+    const totalObjs = objects.length + 1;
+    let xrefStr = `xref\n0 ${totalObjs}\n0000000000 65535 f \n`;
+    for (let i = 1; i < totalObjs; i++) {
+        const off = offsets.get(i) || 0;
+        xrefStr += `${String(off).padStart(10, '0')} 00000 n \n`;
+    }
+    xrefStr += `trailer\n<< /Size ${totalObjs} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF`;
 
-    const xrefBytes = encoder.encode(xrefStr);
-
-    const pdfBytes = concatUint8Arrays([
-        headerBytes,
-        obj1Bytes,
-        obj2Bytes,
-        obj3Bytes,
-        obj4HeadBytes,
-        jpegBytes,
-        obj4TailBytes,
-        obj5HeadBytes,
-        contentStreamBytes,
-        obj5TailBytes,
-        xrefBytes
-    ]);
-
-    return uint8ToBase64(pdfBytes);
+    bodyParts.push(encoder.encode(xrefStr));
+    return uint8ToBase64(concatUint8Arrays(bodyParts));
 }
 
 async function writeFileToDevice(fileName, contentStr, mimeType = 'application/octet-stream', base64Override = null) {
