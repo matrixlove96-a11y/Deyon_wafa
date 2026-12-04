@@ -34,8 +34,8 @@ h1,h2{text-align:center;margin-bottom:20px;color:#2c3e50;}
 .back-btn{background:#95a5a6;margin-bottom:10px;}
 .edit-btn{background:#f39c12;color:white;border:none;padding:5px 8px;border-radius:5px;cursor:pointer;margin-right:5px;}
 .delete-btn{background:#e74c3c;color:white;border:none;padding:5px 8px;border-radius:5px;cursor:pointer;}
-.modal-overlay{display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.5);z-index:1000;}
-.modal{display:none;position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:white;padding:20px;border-radius:10px;z-index:1001;width:90%;max-width:480px;text-align:center;box-shadow:0 4px 15px rgba(0,0,0,0.2);}
+.modal-overlay{display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.5);z-index:3000;}
+.modal{display:none;position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:white;padding:20px;border-radius:10px;z-index:3100;width:90%;max-width:480px;text-align:center;box-shadow:0 4px 15px rgba(0,0,0,0.2);}
 .cust-checkbox{width:20px; height:20px; margin-left:15px; cursor:pointer;}
 .warning-tag{background: #f39c12; color: white; padding: 2px 6px; border-radius: 4px; font-size: 11px; margin-right: 10px;}
 .header-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; background: #2c3e50; color: white; padding: 10px; border-radius: 5px; }
@@ -62,42 +62,14 @@ h1,h2{text-align:center;margin-bottom:20px;color:#2c3e50;}
     text-align:center;
     max-width:90%;
 }
-#sms-overlay { z-index: 3000; }
-#statement-viewer-modal { z-index: 3100; }
-
-@media print {
-    body > *:not(#sms-overlay):not(#statement-viewer-modal) {
-        display: none !important;
-    }
-    #sms-overlay {
-        display: none !important;
-    }
-    #statement-viewer-modal {
-        display: block !important;
-        position: static !important;
-        transform: none !important;
-        width: 100% !important;
-        max-width: 100% !important;
-        max-height: none !important;
-        box-shadow: none !important;
-        padding: 0 !important;
-    }
-    #statement-viewer-modal > div:first-child {
-        display: none !important;
-    }
-    #statement-viewer-content {
-        border: none !important;
-        padding: 0 !important;
-    }
-}
 </style>
 </head>
 <body>
 
 <div id="toast-banner"></div>
-<div class="side-overlay" id="side-overlay" onclick="closeNav(true)"></div>
+<div class="side-overlay" id="side-overlay" onclick="closeNav(false)"></div>
 <div id="mySidebar" class="sidebar">
-    <span class="closebtn" onclick="closeNav(true)">&times;</span>
+    <span class="closebtn" onclick="closeNav(false)">&times;</span>
     <button onclick="openAddCustPage()">➕ إضافة زبون جديد</button>
     <button onclick="openPiggyBankPage()" style="background:#8e44ad; color:white;">🐷 الحصالة (معزول عن الدين العام)</button>
     <button onclick="openLateCustomersModal()" style="background:#e74c3c; color:white;">⚠️ الديون المتأخرة الخطرة (30+ يوم)</button>
@@ -116,14 +88,11 @@ h1,h2{text-align:center;margin-bottom:20px;color:#2c3e50;}
 
 <div class="modal-overlay" id="sms-overlay"></div>
 
-<!-- Modal عارض الكشف الداخلي (تنزيل + طباعة + رجوع) -->
+<!-- Modal عارض الكشف الداخلي (تنزيل PDF + رجوع) -->
 <div class="modal" id="statement-viewer-modal" style="max-width: 650px; width:96%; max-height: 90vh; overflow-y: auto; text-align:right;">
     <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:12px; flex-wrap:wrap;">
-        <button class="btn back-btn" onclick="closeStatementViewer(true)" style="margin:0;">← رجوع</button>
-        <div style="display:flex; gap:6px; flex-wrap:wrap;">
-            <button class="btn btn-add" onclick="downloadCurrentStatement()" style="margin:0;">⬇️ تنزيل الكشف</button>
-            <button class="btn" onclick="printCurrentStatement()" style="margin:0; background:#e67e22;">🖨️ طباعة</button>
-        </div>
+        <button class="btn back-btn" onclick="closeStatementViewer(false)" style="margin:0;">← رجوع</button>
+        <button class="btn btn-add" onclick="downloadCurrentStatement()" style="margin:0;">⬇️ تنزيل الكشف PDF</button>
     </div>
     <div id="statement-viewer-content" style="background:#fff; border:1px solid #e0e0e0; border-radius:8px; padding:14px; font-size:14px; line-height:1.6; overflow-x:auto;"></div>
 </div>
@@ -140,7 +109,7 @@ h1,h2{text-align:center;margin-bottom:20px;color:#2c3e50;}
         <textarea id="edit-tx-notes-input"></textarea>
     </div>
     <button class="btn btn-add" onclick="confirmEditTxModal()" style="width:100%; margin:0 0 8px 0;">✅ حفظ التعديل</button>
-    <button class="btn back-btn" onclick="closeModalById('edit-tx-modal', true)" style="width:100%; margin:0;">إلغاء</button>
+    <button class="btn back-btn" onclick="closeModalById('edit-tx-modal', false)" style="width:100%; margin:0;">إلغاء</button>
 </div>
 
 <div class="modal" id="sms-modal">
@@ -183,14 +152,14 @@ h1,h2{text-align:center;margin-bottom:20px;color:#2c3e50;}
         <textarea id="prev-inv-notes"></textarea>
     </div>
     <button class="btn btn-add" onclick="confirmSavePiggyInvoice()" style="width:100%; margin:0 0 8px 0;">✅ تأكيد وحفظ الفاتورة</button>
-    <button class="btn back-btn" onclick="closeInvoicePreviewModal(true)" style="width:100%; margin:0;">إلغاء / رجوع للتعديل</button>
+    <button class="btn back-btn" onclick="closeInvoicePreviewModal(false)" style="width:100%; margin:0;">إلغاء / رجوع للتعديل</button>
 </div>
 
 <!-- Modal سجل المحذوفات الكامل -->
 <div class="modal" id="trash-modal" style="max-width: 550px; width:95%; text-align:right;">
     <h3 style="text-align:center; margin-bottom:10px; color:#7f8c8d;">سجل المحذوفات الكامل</h3>
     <div id="trash-items-list" style="max-height: 300px; overflow-y: auto; border:1px solid #eee; padding:5px; border-radius:5px; margin-bottom:15px;"></div>
-    <button class="btn back-btn" onclick="closeModalById('trash-modal', true)" style="width:100%; margin:0;">إغلاق</button>
+    <button class="btn back-btn" onclick="closeModalById('trash-modal', false)" style="width:100%; margin:0;">إغلاق</button>
 </div>
 
 <!-- Modal الديون المتأخرة الخطرة -->
@@ -200,7 +169,7 @@ h1,h2{text-align:center;margin-bottom:20px;color:#2c3e50;}
     <div id="late-items-list" style="max-height: 250px; overflow-y: auto; border:1px solid #eee; padding:5px; border-radius:5px; margin-bottom:10px;"></div>
     <button class="btn" onclick="sendLateAlertsSMS()" style="width:100%; margin:0 0 10px 0; background:#e74c3c;">🚨 إرسال التذكير للجميع عبر SMS</button>
     <button class="btn" onclick="downloadLatePDF()" style="width:100%; margin:0 0 10px 0; background:#e67e22;">📄 تصدير / عرض الكشف</button>
-    <button class="btn back-btn" onclick="closeModalById('late-customers-modal', true)" style="width:100%; margin:0;">إغلاق</button>
+    <button class="btn back-btn" onclick="closeModalById('late-customers-modal', false)" style="width:100%; margin:0;">إغلاق</button>
 </div>
 
 <!-- Modal تقارير الفترة الزمنية -->
@@ -210,7 +179,7 @@ h1,h2{text-align:center;margin-bottom:20px;color:#2c3e50;}
     <div class="form-group" style="text-align:right;"><label>إلى تاريخ:</label><input type="date" id="report-to-date"></div>
     <button class="btn btn-add" onclick="generateReport()" style="width:100%; margin:0;">عرض السجل</button>
     <button class="btn" onclick="downloadReportPDF()" style="width:100%; margin:10px 0 0 0; background:#e67e22;">📄 تنزيل / عرض الكشف</button>
-    <button class="btn back-btn" onclick="closeReportModal(true)" style="width:100%; margin-top:10px;">إغلاق</button>
+    <button class="btn back-btn" onclick="closeReportModal(false)" style="width:100%; margin-top:10px;">إغلاق</button>
 </div>
 
 <div class="modal" id="report-result-modal" style="max-width: 500px; width:95%; text-align:right;">
@@ -218,7 +187,7 @@ h1,h2{text-align:center;margin-bottom:20px;color:#2c3e50;}
     <div id="report-total-box" style="background:#f8f9fa; padding:10px; border-radius:5px; font-weight:bold; text-align:center; margin-bottom:10px; color:#2c3e50;"></div>
     <div id="report-items-list" style="max-height: 250px; overflow-y: auto; border:1px solid #eee; padding:5px; border-radius:5px; margin-bottom:10px;"></div>
     <button class="btn" onclick="downloadReportPDF()" style="width:100%; margin:0 0 10px 0; background:#e67e22;">📄 تنزيل / عرض الكشف</button>
-    <button class="btn back-btn" onclick="closeModalById('report-result-modal', true)" style="width:100%; margin:0;">رجوع</button>
+    <button class="btn back-btn" onclick="closeModalById('report-result-modal', false)" style="width:100%; margin:0;">رجوع</button>
 </div>
 
 <!-- Modal إحصائيات ومقارنة الأرباح والتحصيلات -->
@@ -248,7 +217,7 @@ h1,h2{text-align:center;margin-bottom:20px;color:#2c3e50;}
     <div id="fin-results-box" style="background:#f8f9fa; padding:15px; border-radius:5px; margin-bottom:15px; text-align:right; font-size:15px; line-height:1.6; max-height:220px; overflow-y:auto;"></div>
     
     <button class="btn" onclick="downloadFinancialSummaryPDF()" style="width:100%; margin:0 0 10px 0; background:#e67e22;">📄 تصدير / عرض الكشف</button>
-    <button class="btn back-btn" onclick="closeModalById('financial-summary-modal', true)" style="width:100%; margin:0;">إغلاق</button>
+    <button class="btn back-btn" onclick="closeModalById('financial-summary-modal', false)" style="width:100%; margin:0;">إغلاق</button>
 </div>
 
 <div class="container">
@@ -486,7 +455,6 @@ const piggyTransactionList = document.getElementById('piggy-transaction-list');
 const piggySearchInput = document.getElementById('piggy-search');
 
 let lastBackPressTime = 0;
-let isHandlingPopState = false;
 let toastTimer = null;
 
 function getCapPlugin(name) {
@@ -506,7 +474,7 @@ function getCapPlugin(name) {
     return null;
 }
 
-function showToast(msg, duration = 2200) {
+function showToast(msg, duration = 2400) {
     const el = document.getElementById('toast-banner');
     if (!el) return;
     el.textContent = msg;
@@ -543,22 +511,6 @@ function getCurrentActiveView() {
     if (piggyDetail && piggyDetail.style.display === 'block') return 'piggy-detail';
     if (piggyPage && piggyPage.style.display === 'block') return 'piggy-page';
     return 'main';
-}
-
-function recordNavigationStep() {
-    if (isHandlingPopState) return;
-    try {
-        history.pushState({ view: getCurrentActiveView(), ts: Date.now() }, '');
-    } catch (e) {}
-}
-
-function ensureMainHistoryAnchor() {
-    try {
-        if (!history.state || !history.state.isMainAnchor) {
-            history.replaceState({ isMainAnchor: true, view: 'main' }, '');
-            history.pushState({ view: 'main', ts: Date.now() }, '');
-        }
-    } catch (e) {}
 }
 
 function exitAppNative() {
@@ -610,21 +562,9 @@ function handleHardwareBack() {
         exitAppNative();
     } else {
         lastBackPressTime = now;
-        try {
-            history.pushState({ view: 'main', ts: Date.now() }, '');
-        } catch (e) {}
         showToast('اضغط مرة أخرى على زر الرجوع للخروج من التطبيق', 2200);
     }
 }
-
-window.addEventListener('popstate', function () {
-    isHandlingPopState = true;
-    try {
-        handleHardwareBack();
-    } finally {
-        setTimeout(() => { isHandlingPopState = false; }, 30);
-    }
-});
 
 function bindCapacitorBackButton() {
     const capApp = getCapPlugin('App');
@@ -645,15 +585,10 @@ function openStatementViewer(title, innerHtml) {
     document.getElementById('statement-viewer-content').innerHTML = innerHtml;
     document.getElementById('sms-overlay').style.display = 'block';
     document.getElementById('statement-viewer-modal').style.display = 'block';
-    recordNavigationStep();
 }
 
 function closeStatementViewer(syncHistory = false) {
     closeModalById('statement-viewer-modal', syncHistory);
-}
-
-function printCurrentStatement() {
-    window.print();
 }
 
 function utf8ToBase64(str) {
@@ -665,40 +600,93 @@ function utf8ToBase64(str) {
     return btoa(binary);
 }
 
-async function writeFileToDevice(fileName, contentStr, mimeType = 'application/octet-stream', shareAfter = false) {
+function htmlToPlainLines(htmlStr) {
+    const temp = document.createElement('div');
+    temp.innerHTML = htmlStr;
+    const text = temp.innerText || temp.textContent || '';
+    return text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+}
+
+function escapePdfText(str) {
+    return String(str || '')
+        .replace(/[^\x20-\x7E]/g, '?')
+        .replace(/\\/g, '\\\\')
+        .replace(/\(/g, '\\(')
+        .replace(/\)/g, '\\)');
+}
+
+function buildSimplePdfBase64(title, htmlStr) {
+    const lines = [title, ...htmlToPlainLines(htmlStr)].slice(0, 42);
+    let textOps = 'BT\n/F1 12 Tf\n40 790 Td\n16 TL\n';
+    lines.forEach((line, idx) => {
+        const safe = escapePdfText(line.slice(0, 75));
+        if (idx === 0) {
+            textOps += `(${safe}) Tj\n`;
+        } else {
+            textOps += `T* (${safe}) Tj\n`;
+        }
+    });
+    textOps += 'ET\n';
+
+    const objects = [
+        '1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n',
+        '2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n',
+        '3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>\nendobj\n',
+        `4 0 obj\n<< /Length ${textOps.length} >>\nstream\n${textOps}endstream\nendobj\n`,
+        '5 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n'
+    ];
+
+    let pdf = '%PDF-1.4\n';
+    const offsets = [0];
+    for (const obj of objects) {
+        offsets.push(pdf.length);
+        pdf += obj;
+    }
+    const xrefStart = pdf.length;
+    pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+    for (let i = 1; i <= objects.length; i++) {
+        pdf += String(offsets[i]).padStart(10, '0') + ' 00000 n \n';
+    }
+    pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefStart}\n%%EOF`;
+
+    return btoa(pdf);
+}
+
+async function writeFileToDevice(fileName, contentStr, mimeType = 'application/octet-stream', base64Override = null) {
     let saved = false;
     const fsPlugin = getCapPlugin('Filesystem');
-    const sharePlugin = getCapPlugin('Share');
+    const dataToWrite = base64Override || utf8ToBase64(contentStr);
 
     if (fsPlugin && typeof fsPlugin.writeFile === 'function') {
-        const dirs = ['DOCUMENTS', 'EXTERNAL_STORAGE', 'DATA'];
-        for (const dir of dirs) {
+        const targets = [
+            { dir: 'DOCUMENTS', path: `WafaNet/${fileName}` },
+            { dir: 'EXTERNAL_STORAGE', path: `Download/WafaNet/${fileName}` },
+            { dir: 'DATA', path: `WafaNet/${fileName}` }
+        ];
+        for (const t of targets) {
             try {
-                const targetPath = dir === 'EXTERNAL_STORAGE' ? `Download/WafaNet/${fileName}` : `WafaNet/${fileName}`;
-                const writeRes = await fsPlugin.writeFile({
-                    path: targetPath,
-                    data: utf8ToBase64(contentStr),
-                    directory: dir,
+                await fsPlugin.writeFile({
+                    path: t.path,
+                    data: dataToWrite,
+                    directory: t.dir,
                     recursive: true
                 });
                 saved = true;
-                if (shareAfter && sharePlugin && typeof sharePlugin.share === 'function' && writeRes && writeRes.uri) {
-                    try {
-                        await sharePlugin.share({
-                            title: fileName,
-                            text: fileName,
-                            url: writeRes.uri,
-                            dialogTitle: 'حفظ أو مشاركة الملف'
-                        });
-                    } catch (shareErr) {}
-                }
             } catch (e) {}
         }
         if (saved) return true;
     }
 
     try {
-        const blob = new Blob([contentStr], { type: mimeType });
+        let blob;
+        if (base64Override) {
+            const binary = atob(base64Override);
+            const bytes = new Uint8Array(binary.length);
+            for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+            blob = new Blob([bytes], { type: mimeType });
+        } else {
+            blob = new Blob([contentStr], { type: mimeType });
+        }
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
@@ -716,9 +704,10 @@ async function writeFileToDevice(fileName, contentStr, mimeType = 'application/o
 }
 
 async function downloadCurrentStatement() {
-    const fileName = `${currentStatementTitle}_${new Date().toISOString().slice(0, 10)}.html`;
-    const ok = await writeFileToDevice(fileName, currentStatementHtml, 'text/html;charset=utf-8', false);
-    const msg = ok ? `تم حفظ الكشف على الهاتف: WafaNet/${fileName}` : 'تعذر حفظ الكشف على الهاتف';
+    const fileName = `${currentStatementTitle}_${new Date().toISOString().slice(0, 10)}.pdf`;
+    const pdfBase64 = buildSimplePdfBase64(currentStatementTitle, currentStatementHtml);
+    const ok = await writeFileToDevice(fileName, currentStatementHtml, 'application/pdf', pdfBase64);
+    const msg = ok ? `تم حفظ ملف PDF على الهاتف: WafaNet/${fileName}` : 'تعذر حفظ ملف PDF';
     showToast(msg, 3000);
     alert(msg);
 }
@@ -726,15 +715,11 @@ async function downloadCurrentStatement() {
 function openNav() {
     document.getElementById("mySidebar").style.width = "280px";
     document.getElementById("side-overlay").style.display = "block";
-    recordNavigationStep();
 }
 
 function closeNav(syncHistory = false) {
     document.getElementById("mySidebar").style.width = "0";
     document.getElementById("side-overlay").style.display = "none";
-    if (syncHistory && !isHandlingPopState) {
-        try { history.back(); } catch (e) {}
-    }
 }
 
 function closeModalById(modalId, syncHistory = false) {
@@ -742,11 +727,9 @@ function closeModalById(modalId, syncHistory = false) {
     if (modal) modal.style.display = 'none';
     if (modalId === 'edit-tx-modal') pendingTxEdit = null;
     const anyModalOpen = Array.from(document.querySelectorAll('.modal')).some(m => m.style.display === 'block');
-    if (!anyModalOpen) {
-        document.getElementById('sms-overlay').style.display = 'none';
-    }
-    if (syncHistory && !isHandlingPopState) {
-        try { history.back(); } catch (e) {}
+    const overlay = document.getElementById('sms-overlay');
+    if (overlay && !anyModalOpen) {
+        overlay.style.display = 'none';
     }
 }
 
@@ -754,7 +737,6 @@ function openAddCustPage() {
     closeNav(false);
     hideAllPages();
     addCustomerForm.style.display = 'block';
-    recordNavigationStep();
 }
 
 function buildFullBackupData() {
@@ -800,7 +782,6 @@ function openPiggyBankPage(pushStep = true) {
     hideAllPages();
     piggyPage.style.display = 'block';
     updatePiggyCustomerList();
-    if (pushStep) recordNavigationStep();
 }
 
 function togglePiggyInvAccount() {
@@ -832,7 +813,6 @@ function openPiggyInvoicesPage() {
     togglePiggyInvAccount();
     fillPiggyInvAccountSelect();
     renderPiggyInvoices();
-    recordNavigationStep();
 }
 
 function getInvoiceDeductedTotal(inv) {
@@ -998,7 +978,6 @@ function savePiggyInvoice() {
 
     document.getElementById('sms-overlay').style.display = 'block';
     document.getElementById('invoice-preview-modal').style.display = 'block';
-    recordNavigationStep();
 }
 
 function confirmSavePiggyInvoice() {
@@ -1313,7 +1292,6 @@ function renderPiggyInvoices() {
 function openAddPiggyPage() {
     hideAllPages();
     addPiggyForm.style.display = 'block';
-    recordNavigationStep();
 }
 
 function exportAllPiggyPDF() {
@@ -1391,7 +1369,6 @@ function showPiggyDetail(id) {
     document.getElementById('piggy-detail-phone').textContent = c.phone || '';
     document.getElementById('piggy-detail-balance').textContent = c.balance + ' شيكل';
     showPiggyTransactions();
-    recordNavigationStep();
 }
 
 function showPiggyTransactions() {
@@ -1416,7 +1393,6 @@ function openEditTxModal(config) {
     notesInput.value = String(config.notes ?? '');
     document.getElementById('sms-overlay').style.display = 'block';
     document.getElementById('edit-tx-modal').style.display = 'block';
-    recordNavigationStep();
     setTimeout(() => {
         amtInput.focus();
     }, 50);
@@ -1428,7 +1404,7 @@ function confirmEditTxModal() {
     const newNotes = document.getElementById('edit-tx-notes-input').value;
     const parsedAmt = parseInt(rawAmt, 10);
     if (!rawAmt || isNaN(parsedAmt)) {
-        alert('يرجى إدخال مبلغ صحيح');
+        showToast('يرجى إدخال مبلغ صحيح', 2400);
         return;
     }
 
@@ -1446,7 +1422,7 @@ function confirmEditTxModal() {
         saveData();
         closeModalById('edit-tx-modal', false);
         showCustomerDetail(currentCustomerId);
-        showToast('تم حفظ تعديل المعاملة بنجاح ✅');
+        showToast('تم حفظ تعديل المعاملة بنجاح ✅', 2400);
     } else if (cfg.scope === 'piggy') {
         const c = piggyCustomers.find(item => item.id === currentPiggyId);
         if (!c || !c.transactions || !c.transactions[cfg.index]) return;
@@ -1460,7 +1436,7 @@ function confirmEditTxModal() {
         savePiggyData();
         closeModalById('edit-tx-modal', false);
         showPiggyDetail(currentPiggyId);
-        showToast('تم حفظ تعديل معاملة الحصالة بنجاح ✅');
+        showToast('تم حفظ تعديل معاملة الحصالة بنجاح ✅', 2400);
     }
 }
 
@@ -1646,7 +1622,7 @@ async function saveBackupToPhoneStorage(backupJsonString, fileName, isManual = t
         savedToPhone = true;
     } catch (e) {}
 
-    const fsSaved = await writeFileToDevice(fileName, backupJsonString, 'application/json', false);
+    const fsSaved = await writeFileToDevice(fileName, backupJsonString, 'application/json', null);
     if (fsSaved) savedToPhone = true;
 
     if (window.AndroidApp && typeof window.AndroidApp.saveBackupFile === 'function') {
@@ -1704,7 +1680,6 @@ function openTrashModal() {
     updateTrashUI();
     document.getElementById('sms-overlay').style.display = 'block';
     document.getElementById('trash-modal').style.display = 'block';
-    recordNavigationStep();
 }
 
 function updateTrashUI() {
@@ -1849,12 +1824,11 @@ function openLateCustomersModal() {
     
     document.getElementById('sms-overlay').style.display = 'block';
     document.getElementById('late-customers-modal').style.display = 'block';
-    recordNavigationStep();
 }
 
 function sendLateAlertsSMS() {
     const late = getLateCustomers();
-    if(late.length === 0) { alert('لا يوجد زبائن متأخرين للإرسال'); return; }
+    if(late.length === 0) { showToast('لا يوجد زبائن متأخرين للإرسال', 2200); return; }
     
     smsQueue = [];
     late.forEach(l => {
@@ -1872,7 +1846,7 @@ function sendLateAlertsSMS() {
         showSmsModal();
     } else {
         document.getElementById('sms-overlay').style.display = 'none';
-        alert('لا توجد أرقام هواتف مسجلة للزبائن المتأخرين');
+        showToast('لا توجد أرقام هواتف مسجلة للزبائن المتأخرين', 2200);
     }
 }
 
@@ -1905,7 +1879,6 @@ function openReportModal(type) {
     document.getElementById('report-title').innerText = type === 'payment' ? 'تقرير الدفعات (من - إلى)' : 'تقرير الديون (من - إلى)';
     document.getElementById('sms-overlay').style.display = 'block';
     document.getElementById('report-modal').style.display = 'block';
-    recordNavigationStep();
 }
 
 function closeReportModal(syncHistory = false) {
@@ -1931,7 +1904,6 @@ function openFinancialSummaryModal() {
     
     document.getElementById('sms-overlay').style.display = 'block';
     document.getElementById('financial-summary-modal').style.display = 'block';
-    recordNavigationStep();
 }
 
 function getRangeMetrics(fromStr, toStr) {
@@ -2070,7 +2042,6 @@ function generateReport() {
     
     document.getElementById('sms-overlay').style.display = 'block';
     document.getElementById('report-result-modal').style.display = 'block';
-    recordNavigationStep();
 }
 
 function downloadReportPDF() {
@@ -2201,7 +2172,6 @@ function showSmsModal() {
     document.getElementById('sms-modal').style.display = 'block';
     document.getElementById('sms-count').innerText = `متبقي: ${smsQueue.length}`;
     document.getElementById('sms-current-name').innerText = smsQueue[0].name;
-    recordNavigationStep();
 }
 
 document.getElementById('confirm-send-btn').onclick = function() {
@@ -2253,7 +2223,6 @@ function showCustomerDetail(id){
     document.getElementById('detail-customer-phone').textContent = c.phone||'';
     document.getElementById('detail-customer-balance').textContent = c.balance+' شيكل';
     showTransactions();
-    recordNavigationStep();
 }
 
 function showTransactions(){
@@ -2302,7 +2271,7 @@ function deleteSingleTx(idx) {
     showCustomerDetail(currentCustomerId);
 }
 
-document.getElementById('add-customer-btn').onclick=()=>{hideAllPages(); addCustomerForm.style.display='block'; recordNavigationStep();}
+document.getElementById('add-customer-btn').onclick=()=>{hideAllPages(); addCustomerForm.style.display='block';}
 document.getElementById('back-from-add-btn').onclick=()=>showMainPage(false);
 document.getElementById('back-btn-detail').onclick=()=>showMainPage(false);
 
@@ -2462,11 +2431,9 @@ function showMainPage(pushStep = false) {
     hideAllPages();
     mainPage.style.display = 'block';
     updateCustomerList();
-    if (pushStep) recordNavigationStep();
 }
 
 document.getElementById('search').oninput = updateCustomerList;
-ensureMainHistoryAnchor();
 updateCustomerList();
 </script>
 </body>
