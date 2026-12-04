@@ -580,11 +580,14 @@ window.addEventListener('DOMContentLoaded', bindCapacitorBackButton);
 window.addEventListener('load', bindCapacitorBackButton);
 
 function buildSafePdfFileName(title) {
+    const datePart = new Date().toISOString().slice(0, 10);
+    if (String(title || '').includes('جميع_الزبائن') || String(title || '').includes('All_Customers')) {
+        return `All_Customers_${datePart}.pdf`;
+    }
     const clean = String(title || 'Statement')
         .replace(/[^\w\u0600-\u06FF-]+/g, '_')
         .replace(/_+/g, '_')
         .replace(/^_+|_+$/g, '');
-    const datePart = new Date().toISOString().slice(0, 10);
     return `${clean || 'Statement'}_${datePart}.pdf`;
 }
 
@@ -674,10 +677,12 @@ function extractStatementRows(htmlStr) {
 function renderStatementToJpegBase64(title, htmlStr) {
     const data = extractStatementRows(htmlStr);
     const width = 1240;
-    const rowHeight = 56;
-    const headerHeight = 66;
-    const baseTop = 270;
-    const height = Math.max(1200, baseTop + headerHeight + (Math.max(1, data.rows.length) * rowHeight) + 140);
+    const rowsCount = Math.max(1, data.rows.length);
+    const rowHeight = rowsCount > 80 ? 40 : (rowsCount > 40 ? 48 : 56);
+    const headerHeight = 64;
+    const baseTop = 260;
+    const rawHeight = baseTop + headerHeight + (rowsCount * rowHeight) + 120;
+    const height = Math.min(16384, Math.max(1200, rawHeight));
 
     const canvas = document.createElement('canvas');
     canvas.width = width;
@@ -721,7 +726,7 @@ function renderStatementToJpegBase64(title, htmlStr) {
         y += headerHeight;
     }
 
-    ctx.font = '20px Tahoma, Arial, sans-serif';
+    ctx.font = rowsCount > 80 ? '16px Tahoma, Arial, sans-serif' : '20px Tahoma, Arial, sans-serif';
     if (data.rows.length === 0) {
         ctx.strokeStyle = '#cccccc';
         ctx.strokeRect(tableX, y, tableW, rowHeight);
@@ -732,6 +737,7 @@ function renderStatementToJpegBase64(title, htmlStr) {
         y += rowHeight;
     } else {
         data.rows.forEach((r, rIdx) => {
+            if (y + rowHeight > height - 30) return;
             if (rIdx % 2 === 1) {
                 ctx.fillStyle = '#f8f9fa';
                 ctx.fillRect(tableX, y, tableW, rowHeight);
@@ -749,7 +755,7 @@ function renderStatementToJpegBase64(title, htmlStr) {
         });
     }
 
-    const dataUrl = canvas.toDataURL('image/jpeg', 0.92);
+    const dataUrl = canvas.toDataURL('image/jpeg', 0.88);
     const base64Jpeg = dataUrl.split(',')[1];
     return { base64Jpeg, imgW: width, imgH: height };
 }
@@ -846,6 +852,7 @@ async function writeFileToDevice(fileName, contentStr, mimeType = 'application/o
                     recursive: true
                 });
                 saved = true;
+                break;
             } catch (e) {}
         }
         if (saved) return true;
@@ -868,7 +875,7 @@ async function writeFileToDevice(fileName, contentStr, mimeType = 'application/o
         setTimeout(() => {
             document.body.removeChild(a);
             URL.revokeObjectURL(url);
-        }, 1200);
+        }, 1500);
         saved = true;
     } catch (e) {}
 
@@ -876,12 +883,21 @@ async function writeFileToDevice(fileName, contentStr, mimeType = 'application/o
 }
 
 async function downloadCurrentStatement() {
-    const fileName = buildSafePdfFileName(currentStatementTitle);
-    const pdfBase64 = buildArabicPdfBase64(currentStatementTitle, currentStatementHtml);
-    const ok = await writeFileToDevice(fileName, currentStatementHtml, 'application/pdf', pdfBase64);
-    const msg = ok ? `تم حفظ ملف PDF على الهاتف: WafaNet/${fileName}` : 'تعذر حفظ ملف PDF';
-    showToast(msg, 3000);
-    alert(msg);
+    try {
+        const fileName = buildSafePdfFileName(currentStatementTitle);
+        const pdfBase64 = buildArabicPdfBase64(currentStatementTitle, currentStatementHtml);
+        if (!pdfBase64) {
+            throw new Error('فشل توليد محتوى PDF');
+        }
+        const ok = await writeFileToDevice(fileName, currentStatementHtml, 'application/pdf', pdfBase64);
+        const msg = ok ? `تم حفظ ملف PDF على الهاتف: WafaNet/${fileName}` : 'تعذر حفظ ملف PDF';
+        showToast(msg, 3000);
+        alert(msg);
+    } catch (err) {
+        const errMsg = `خطأ أثناء تصدير PDF: ${err && err.message ? err.message : err}`;
+        showToast(errMsg, 3500);
+        alert(errMsg);
+    }
 }
 
 function openNav() {
@@ -2380,7 +2396,7 @@ document.getElementById('export-all-btn').onclick = ()=>{
         content += `<tr><td colspan="3" style="text-align:center;">لا يوجد زبائن</td></tr>`;
     } else {
         customers.forEach(c => {
-            content += `<tr><td>${c.name}</td><td>${c.phone || ''}</td><td>${c.balance} شيكل</td></tr>`;
+            content += `<tr><td>${c.name || ''}</td><td>${c.phone || ''}</td><td>${c.balance || 0} شيكل</td></tr>`;
         });
     }
     content += `</table>`;
