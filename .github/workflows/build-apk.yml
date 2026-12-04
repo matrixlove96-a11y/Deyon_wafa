@@ -34,7 +34,7 @@ jobs:
           yes | sdkmanager --licenses >/dev/null 2>&1 || true
 
       - name: Install dependencies
-        run: npm install @capacitor/app
+        run: npm install @capacitor/app@6 @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
 
       - name: Prepare web assets
         run: |
