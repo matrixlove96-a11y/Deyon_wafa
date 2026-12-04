@@ -34,7 +34,7 @@ jobs:
           yes | sdkmanager --licenses >/dev/null 2>&1 || true
 
       - name: Install dependencies
-        run: npm install @capacitor/app@6 @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
+        run: npm install @capacitor/app@6 @capacitor/filesystem@6 @capacitor/share@6 @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
 
       - name: Prepare web assets
         run: |
@@ -46,6 +46,7 @@ jobs:
           npx cap init "نظام إدارة الديون - وفا نت" "com.wafanet.debts" --web-dir=www
           npx cap add android
           npx cap copy android
+          npx cap sync android
 
       - name: Configure cleartext and Android manifest settings
         run: |
