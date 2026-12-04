@@ -1,0 +1,16 @@
+{
+  "name": "wafanet-debts",
+  "version": "1.0.0",
+  "description": "WafaNet Debt & Piggy Bank Management App",
+  "private": true,
+  "scripts": {
+    "cap:sync": "cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^6.1.2",
+    "@capacitor/core": "^6.1.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.1.2"
+  }
+}
