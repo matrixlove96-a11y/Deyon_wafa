@@ -439,7 +439,7 @@ let currentPiggyId = null;
 let smsQueue = [];
 let currentReportType = '';
 let pendingTxEdit = null;
-let currentStatementTitle = 'كشف_حساب';
+let currentStatementTitle = 'Statement';
 let currentStatementHtml = '';
 
 const mainPage = document.getElementById('main-page');
@@ -579,8 +579,17 @@ function bindCapacitorBackButton() {
 window.addEventListener('DOMContentLoaded', bindCapacitorBackButton);
 window.addEventListener('load', bindCapacitorBackButton);
 
+function buildSafePdfFileName(title) {
+    const clean = String(title || 'Statement')
+        .replace(/[^\w\u0600-\u06FF-]+/g, '_')
+        .replace(/_+/g, '_')
+        .replace(/^_+|_+$/g, '');
+    const datePart = new Date().toISOString().slice(0, 10);
+    return `${clean || 'Statement'}_${datePart}.pdf`;
+}
+
 function openStatementViewer(title, innerHtml) {
-    currentStatementTitle = (title || 'كشف_حساب').replace(/[\\/:*?"<>|]+/g, '_');
+    currentStatementTitle = buildSafePdfFileName(title).replace(/\.pdf$/i, '');
     currentStatementHtml = innerHtml || '';
     document.getElementById('statement-viewer-content').innerHTML = innerHtml;
     document.getElementById('sms-overlay').style.display = 'block';
@@ -611,33 +620,38 @@ function extractStatementRows(htmlStr) {
     doc.querySelectorAll('p, div').forEach(el => {
         if (el.closest('table')) return;
         const txt = (el.textContent || '').replace(/\s+/g, ' ').trim();
-        if (txt && txt !== titleText && !metaLines.includes(txt) && txt.length < 180) {
+        if (txt && txt !== titleText && !metaLines.includes(txt) && txt.length < 200) {
             metaLines.push(txt);
         }
     });
 
-    const headers = [];
-    doc.querySelectorAll('table tr:first-child th, table tr:first-child td').forEach(cell => {
-        headers.push((cell.textContent || '').trim());
-    });
+    const allTrs = Array.from(doc.querySelectorAll('table tr'));
+    let headers = [];
+    let rows = [];
 
-    const rows = [];
-    doc.querySelectorAll('table tr').forEach((tr, idx) => {
-        if (idx === 0 && tr.querySelector('th')) return;
-        const cells = Array.from(tr.querySelectorAll('td, th')).map(c => (c.textContent || '').trim());
-        if (cells.length > 0) rows.push(cells);
-    });
+    if (allTrs.length > 0) {
+        const firstCells = Array.from(allTrs[0].querySelectorAll('th, td')).map(c => (c.textContent || '').trim());
+        const hasTh = allTrs[0].querySelectorAll('th').length > 0;
+        if (hasTh || allTrs.length > 1) {
+            headers = firstCells;
+            rows = allTrs.slice(1).map(tr =>
+                Array.from(tr.querySelectorAll('td, th')).map(c => (c.textContent || '').trim())
+            ).filter(r => r.length > 0);
+        } else {
+            rows = [firstCells];
+        }
+    }
 
-    return { titleText, metaLines: metaLines.slice(0, 4), headers, rows };
+    return { titleText, metaLines: metaLines.slice(0, 5), headers, rows };
 }
 
 function renderStatementToJpegBase64(title, htmlStr) {
     const data = extractStatementRows(htmlStr);
     const width = 1240;
-    const rowHeight = 52;
-    const headerHeight = 64;
-    const baseTop = 250;
-    const height = Math.max(1200, baseTop + headerHeight + (Math.max(1, data.rows.length) * rowHeight) + 120);
+    const rowHeight = 56;
+    const headerHeight = 66;
+    const baseTop = 270;
+    const height = Math.max(1200, baseTop + headerHeight + (Math.max(1, data.rows.length) * rowHeight) + 140);
 
     const canvas = document.createElement('canvas');
     canvas.width = width;
@@ -655,11 +669,11 @@ function renderStatementToJpegBase64(title, htmlStr) {
     ctx.font = 'bold 34px Tahoma, Arial, sans-serif';
     ctx.fillText(data.titleText || title, width - 50, 65);
 
-    ctx.fillStyle = '#444444';
+    ctx.fillStyle = '#333333';
     ctx.font = '22px Tahoma, Arial, sans-serif';
     let yMeta = 120;
     data.metaLines.forEach(line => {
-        ctx.fillText(line.slice(0, 95), width - 50, yMeta);
+        ctx.fillText(line.slice(0, 100), width - 50, yMeta);
         yMeta += 34;
     });
 
@@ -667,7 +681,7 @@ function renderStatementToJpegBase64(title, htmlStr) {
     const tableW = width - 100;
     const colCount = Math.max(1, data.headers.length || (data.rows[0] ? data.rows[0].length : 1));
     const colW = tableW / colCount;
-    let y = Math.max(baseTop, yMeta + 20);
+    let y = Math.max(baseTop, yMeta + 24);
 
     if (data.headers.length > 0) {
         ctx.fillStyle = '#2c3e50';
@@ -687,7 +701,7 @@ function renderStatementToJpegBase64(title, htmlStr) {
         ctx.strokeRect(tableX, y, tableW, rowHeight);
         ctx.fillStyle = '#666666';
         ctx.textAlign = 'center';
-        ctx.fillText('لا توجد بيانات للعرض', width / 2, y + rowHeight / 2);
+        ctx.fillText('لا توجد معاملات أو بيانات للعرض', width / 2, y + rowHeight / 2);
         ctx.textAlign = 'right';
         y += rowHeight;
     } else {
@@ -703,7 +717,7 @@ function renderStatementToJpegBase64(title, htmlStr) {
                 const val = String(r[cIdx] || '');
                 const cellRight = tableX + tableW - (cIdx * colW) - 14;
                 ctx.fillStyle = '#222222';
-                ctx.fillText(val.slice(0, 42), cellRight, y + rowHeight / 2);
+                ctx.fillText(val.slice(0, 45), cellRight, y + rowHeight / 2);
             }
             y += rowHeight;
         });
@@ -817,7 +831,7 @@ async function writeFileToDevice(fileName, contentStr, mimeType = 'application/o
 }
 
 async function downloadCurrentStatement() {
-    const fileName = `${currentStatementTitle}_${new Date().toISOString().slice(0, 10)}.pdf`;
+    const fileName = buildSafePdfFileName(currentStatementTitle);
     const pdfBase64 = buildArabicPdfBase64(currentStatementTitle, currentStatementHtml);
     const ok = await writeFileToDevice(fileName, currentStatementHtml, 'application/pdf', pdfBase64);
     const msg = ok ? `تم حفظ ملف PDF على الهاتف: WafaNet/${fileName}` : 'تعذر حفظ ملف PDF';
