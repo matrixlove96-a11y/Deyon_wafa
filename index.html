@@ -62,6 +62,34 @@ h1,h2{text-align:center;margin-bottom:20px;color:#2c3e50;}
     text-align:center;
     max-width:90%;
 }
+#sms-overlay { z-index: 3000; }
+#statement-viewer-modal { z-index: 3100; }
+
+@media print {
+    body > *:not(#sms-overlay):not(#statement-viewer-modal) {
+        display: none !important;
+    }
+    #sms-overlay {
+        display: none !important;
+    }
+    #statement-viewer-modal {
+        display: block !important;
+        position: static !important;
+        transform: none !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        max-height: none !important;
+        box-shadow: none !important;
+        padding: 0 !important;
+    }
+    #statement-viewer-modal > div:first-child {
+        display: none !important;
+    }
+    #statement-viewer-content {
+        border: none !important;
+        padding: 0 !important;
+    }
+}
 </style>
 </head>
 <body>
@@ -625,15 +653,7 @@ function closeStatementViewer(syncHistory = false) {
 }
 
 function printCurrentStatement() {
-    const win = window.open('', '_blank');
-    if (win) {
-        win.document.write(currentStatementHtml);
-        win.document.close();
-        win.focus();
-        win.print();
-    } else {
-        window.print();
-    }
+    window.print();
 }
 
 function utf8ToBase64(str) {
@@ -645,30 +665,36 @@ function utf8ToBase64(str) {
     return btoa(binary);
 }
 
-async function writeFileToDevice(fileName, contentStr, mimeType = 'application/octet-stream', shareAfter = true) {
+async function writeFileToDevice(fileName, contentStr, mimeType = 'application/octet-stream', shareAfter = false) {
     let saved = false;
     const fsPlugin = getCapPlugin('Filesystem');
     const sharePlugin = getCapPlugin('Share');
 
     if (fsPlugin && typeof fsPlugin.writeFile === 'function') {
-        try {
-            const writeRes = await fsPlugin.writeFile({
-                path: `WafaNet/${fileName}`,
-                data: utf8ToBase64(contentStr),
-                directory: 'DOCUMENTS',
-                recursive: true
-            });
-            saved = true;
-            if (shareAfter && sharePlugin && typeof sharePlugin.share === 'function' && writeRes && writeRes.uri) {
-                await sharePlugin.share({
-                    title: fileName,
-                    text: fileName,
-                    url: writeRes.uri,
-                    dialogTitle: 'حفظ أو مشاركة الملف'
+        const dirs = ['DOCUMENTS', 'EXTERNAL_STORAGE', 'DATA'];
+        for (const dir of dirs) {
+            try {
+                const targetPath = dir === 'EXTERNAL_STORAGE' ? `Download/WafaNet/${fileName}` : `WafaNet/${fileName}`;
+                const writeRes = await fsPlugin.writeFile({
+                    path: targetPath,
+                    data: utf8ToBase64(contentStr),
+                    directory: dir,
+                    recursive: true
                 });
-            }
-            return saved;
-        } catch (e) {}
+                saved = true;
+                if (shareAfter && sharePlugin && typeof sharePlugin.share === 'function' && writeRes && writeRes.uri) {
+                    try {
+                        await sharePlugin.share({
+                            title: fileName,
+                            text: fileName,
+                            url: writeRes.uri,
+                            dialogTitle: 'حفظ أو مشاركة الملف'
+                        });
+                    } catch (shareErr) {}
+                }
+            } catch (e) {}
+        }
+        if (saved) return true;
     }
 
     try {
@@ -691,8 +717,10 @@ async function writeFileToDevice(fileName, contentStr, mimeType = 'application/o
 
 async function downloadCurrentStatement() {
     const fileName = `${currentStatementTitle}_${new Date().toISOString().slice(0, 10)}.html`;
-    const ok = await writeFileToDevice(fileName, currentStatementHtml, 'text/html;charset=utf-8', true);
-    showToast(ok ? `تم حفظ ومشاركة الكشف: ${fileName}` : 'تعذر تنزيل الكشف على الجهاز', 2600);
+    const ok = await writeFileToDevice(fileName, currentStatementHtml, 'text/html;charset=utf-8', false);
+    const msg = ok ? `تم حفظ الكشف على الهاتف: WafaNet/${fileName}` : 'تعذر حفظ الكشف على الهاتف';
+    showToast(msg, 3000);
+    alert(msg);
 }
 
 function openNav() {
@@ -1618,7 +1646,7 @@ async function saveBackupToPhoneStorage(backupJsonString, fileName, isManual = t
         savedToPhone = true;
     } catch (e) {}
 
-    const fsSaved = await writeFileToDevice(fileName, backupJsonString, 'application/json', isManual);
+    const fsSaved = await writeFileToDevice(fileName, backupJsonString, 'application/json', false);
     if (fsSaved) savedToPhone = true;
 
     if (window.AndroidApp && typeof window.AndroidApp.saveBackupFile === 'function') {
@@ -2201,8 +2229,19 @@ document.getElementById('export-customer-btn').onclick = ()=>{
 }
 
 document.getElementById('export-all-btn').onclick = ()=>{
-    let content = `<h1>جميع الزبائن</h1>`;
-    customers.forEach(c=>{ content += `<h2>${c.name} - الرصيد: ${c.balance} شيكل</h2>`; });
+    closeNav(false);
+    const totalAll = customers.reduce((s, c) => s + (parseInt(c.balance) || 0), 0);
+    let content = `<h1 style="text-align:center; color:#2c3e50;">وفا نت - كشف حساب جميع الزبائن</h1>`;
+    content += `<p style="text-align:center;">عدد الزبائن: <b>${customers.length}</b> | إجمالي الديون: <b>${totalAll} شيكل</b></p>`;
+    content += `<table border="1" cellpadding="8" cellspacing="0" style="width:100%;border-collapse:collapse;text-align:right;"><tr style="background:#2c3e50;color:white;"><th>الاسم</th><th>الهاتف</th><th>الرصيد</th></tr>`;
+    if (customers.length === 0) {
+        content += `<tr><td colspan="3" style="text-align:center;">لا يوجد زبائن</td></tr>`;
+    } else {
+        customers.forEach(c => {
+            content += `<tr><td>${c.name}</td><td>${c.phone || ''}</td><td>${c.balance} شيكل</td></tr>`;
+        });
+    }
+    content += `</table>`;
     openStatementViewer('جميع_الزبائن', content);
 }
 
@@ -2372,17 +2411,17 @@ document.getElementById('backup-btn').onclick = async () => {
         .then(response => {
             if (response.ok) {
                 alert(savedOnPhone
-                    ? "تم حفظ النسخة على الهاتف وإرسالها إلى التلجرام بنجاح ✅"
+                    ? `تم حفظ النسخة على الهاتف (WafaNet/${fileName}) وإرسالها إلى التلجرام بنجاح ✅`
                     : "تم إرسال النسخة للتلجرام بنجاح ✅ ولكن تعذر حفظ ملف خارجي على الهاتف");
             } else {
                 alert(savedOnPhone
-                    ? "تم حفظ النسخة على الهاتف ✅ ولكن فشل الإرسال للتلجرام."
+                    ? `تم حفظ النسخة على الهاتف (WafaNet/${fileName}) ✅ ولكن فشل الإرسال للتلجرام.`
                     : "فشل الحفظ على الهاتف والإرسال للتلجرام.");
             }
         })
         .catch(() => {
             alert(savedOnPhone
-                ? "تم حفظ النسخة محلياً على الهاتف ✅ ولكن تعذر الوصول إلى التلجرام حالياً."
+                ? `تم حفظ النسخة محلياً على الهاتف (WafaNet/${fileName}) ✅ ولكن تعذر الوصول إلى التلجرام حالياً.`
                 : "حدث خطأ في الاتصال ولم تكتمل النسخة الاحتياطية.");
         });
 };
