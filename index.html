@@ -602,11 +602,37 @@ function closeStatementViewer(syncHistory = false) {
 
 function utf8ToBase64(str) {
     const bytes = new TextEncoder().encode(str);
+    return uint8ToBase64(bytes);
+}
+
+function concatUint8Arrays(arrays) {
+    const totalLen = arrays.reduce((sum, arr) => sum + arr.length, 0);
+    const result = new Uint8Array(totalLen);
+    let offset = 0;
+    for (const arr of arrays) {
+        result.set(arr, offset);
+        offset += arr.length;
+    }
+    return result;
+}
+
+function uint8ToBase64(bytes) {
     let binary = '';
-    for (let i = 0; i < bytes.length; i++) {
-        binary += String.fromCharCode(bytes[i]);
+    const chunkSize = 0x8000;
+    for (let i = 0; i < bytes.length; i += chunkSize) {
+        const slice = bytes.subarray(i, Math.min(i + chunkSize, bytes.length));
+        binary += String.fromCharCode.apply(null, slice);
     }
     return btoa(binary);
+}
+
+function base64ToUint8(base64Str) {
+    const binary = atob(base64Str);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) {
+        bytes[i] = binary.charCodeAt(i);
+    }
+    return bytes;
 }
 
 function extractStatementRows(htmlStr) {
@@ -730,9 +756,10 @@ function renderStatementToJpegBase64(title, htmlStr) {
 
 function buildArabicPdfBase64(title, htmlStr) {
     const { base64Jpeg, imgW, imgH } = renderStatementToJpegBase64(title, htmlStr);
-    const binaryJpeg = atob(base64Jpeg);
-    const jpegLen = binaryJpeg.length;
+    const jpegBytes = base64ToUint8(base64Jpeg);
+    const jpegLen = jpegBytes.length;
 
+    const encoder = new TextEncoder();
     const pageW = 595;
     const pageH = 842;
     const margin = 24;
@@ -741,42 +768,62 @@ function buildArabicPdfBase64(title, htmlStr) {
     const xPos = margin;
     const yPos = pageH - margin - drawH;
 
-    const contentStream = `q\n${drawW.toFixed(2)} 0 0 ${drawH.toFixed(2)} ${xPos.toFixed(2)} ${yPos.toFixed(2)} cm\n/Im1 Do\nQ\n`;
+    const contentStreamStr = `q\n${drawW.toFixed(2)} 0 0 ${drawH.toFixed(2)} ${xPos.toFixed(2)} ${yPos.toFixed(2)} cm\n/Im1 Do\nQ\n`;
+    const contentStreamBytes = encoder.encode(contentStreamStr);
 
-    const part1 =
-        '%PDF-1.4\n' +
-        '1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n' +
-        '2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n' +
-        `3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pageW} ${pageH}] /Resources << /XObject << /Im1 4 0 R >> >> /Contents 5 0 R >>\nendobj\n` +
-        `4 0 obj\n<< /Type /XObject /Subtype /Image /Width ${imgW} /Height ${imgH} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpegLen} >>\nstream\n`;
+    const headerStr = '%PDF-1.4\n';
+    const obj1Str = '1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n';
+    const obj2Str = '2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n';
+    const obj3Str = `3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pageW} ${pageH}] /Resources << /XObject << /Im1 4 0 R >> >> /Contents 5 0 R >>\nendobj\n`;
+    const obj4HeadStr = `4 0 obj\n<< /Type /XObject /Subtype /Image /Width ${imgW} /Height ${imgH} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpegLen} >>\nstream\n`;
+    const obj4TailStr = '\nendstream\nendobj\n';
+    const obj5HeadStr = `5 0 obj\n<< /Length ${contentStreamBytes.length} >>\nstream\n`;
+    const obj5TailStr = 'endstream\nendobj\n';
 
-    const part2 =
-        '\nendstream\nendobj\n' +
-        `5 0 obj\n<< /Length ${contentStream.length} >>\nstream\n${contentStream}endstream\nendobj\n`;
+    const headerBytes = encoder.encode(headerStr);
+    const obj1Bytes = encoder.encode(obj1Str);
+    const obj2Bytes = encoder.encode(obj2Str);
+    const obj3Bytes = encoder.encode(obj3Str);
+    const obj4HeadBytes = encoder.encode(obj4HeadStr);
+    const obj4TailBytes = encoder.encode(obj4TailStr);
+    const obj5HeadBytes = encoder.encode(obj5HeadStr);
+    const obj5TailBytes = encoder.encode(obj5TailStr);
 
-    const offsets = [0];
-    offsets.push(part1.indexOf('1 0 obj'));
-    offsets.push(part1.indexOf('2 0 obj'));
-    offsets.push(part1.indexOf('3 0 obj'));
-    offsets.push(part1.indexOf('4 0 obj'));
-    const obj5Offset = part1.length + '\nendstream\nendobj\n'.length;
-    offsets.push(obj5Offset);
+    let cursor = headerBytes.length;
+    const offset1 = cursor; cursor += obj1Bytes.length;
+    const offset2 = cursor; cursor += obj2Bytes.length;
+    const offset3 = cursor; cursor += obj3Bytes.length;
+    const offset4 = cursor; cursor += obj4HeadBytes.length + jpegBytes.length + obj4TailBytes.length;
+    const offset5 = cursor; cursor += obj5HeadBytes.length + contentStreamBytes.length + obj5TailBytes.length;
 
-    const pdfBeforeXref = part1 + binaryJpeg + part2;
-    const xrefOffset = pdfBeforeXref.length;
+    const xrefOffset = cursor;
+    const xrefStr =
+        `xref\n0 6\n` +
+        `0000000000 65535 f \n` +
+        `${String(offset1).padStart(10, '0')} 00000 n \n` +
+        `${String(offset2).padStart(10, '0')} 00000 n \n` +
+        `${String(offset3).padStart(10, '0')} 00000 n \n` +
+        `${String(offset4).padStart(10, '0')} 00000 n \n` +
+        `${String(offset5).padStart(10, '0')} 00000 n \n` +
+        `trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF`;
 
-    let xref = `xref\n0 6\n0000000000 65535 f \n`;
-    for (let i = 1; i <= 5; i++) {
-        xref += String(offsets[i]).padStart(10, '0') + ' 00000 n \n';
-    }
-    xref += `trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF`;
+    const xrefBytes = encoder.encode(xrefStr);
 
-    const fullBinary = pdfBeforeXref + xref;
-    let out = '';
-    for (let i = 0; i < fullBinary.length; i++) {
-        out += String.fromCharCode(fullBinary.charCodeAt(i) & 0xff);
-    }
-    return btoa(out);
+    const pdfBytes = concatUint8Arrays([
+        headerBytes,
+        obj1Bytes,
+        obj2Bytes,
+        obj3Bytes,
+        obj4HeadBytes,
+        jpegBytes,
+        obj4TailBytes,
+        obj5HeadBytes,
+        contentStreamBytes,
+        obj5TailBytes,
+        xrefBytes
+    ]);
+
+    return uint8ToBase64(pdfBytes);
 }
 
 async function writeFileToDevice(fileName, contentStr, mimeType = 'application/octet-stream', base64Override = null) {
@@ -807,9 +854,7 @@ async function writeFileToDevice(fileName, contentStr, mimeType = 'application/o
     try {
         let blob;
         if (base64Override) {
-            const binary = atob(base64Override);
-            const bytes = new Uint8Array(binary.length);
-            for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+            const bytes = base64ToUint8(base64Override);
             blob = new Blob([bytes], { type: mimeType });
         } else {
             blob = new Blob([contentStr], { type: mimeType });
